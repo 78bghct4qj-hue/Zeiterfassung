@@ -38,3 +38,23 @@ test('Logo hochladen, im PDF verwenden, entfernen', async () => {
     assert.equal(del.data.logo, null);
   } finally { t.close(); }
 });
+
+test('Logo der Firma für Anmeldeseite und Favicon, private Bereiche bleiben verborgen', async () => {
+  const t = await boot();
+  try {
+    const auth = { cookie: (await t.call('POST', '/api/login', { login: 'lorenz', password: 'test-passwort-123' })).cookie };
+    const dataUrl = 'data:image/png;base64,' + fx('logo_rgba.png').toString('base64');
+    assert.equal((await t.call('GET', '/api/auth-config')).data.brand, null);
+    const firma = (await t.call('POST', '/api/super/orgs', { name: 'Hof GmbH' }, auth)).data.id;
+    const priv = (await t.call('POST', '/api/me/private-orgs', { name: 'Nebenjob' }, auth)).data.id;
+    await t.call('PUT', `/api/o/${firma}/admin/logo`, { dataUrl }, auth);
+    await t.call('PUT', `/api/o/${priv}/admin/logo`, { dataUrl }, auth);
+    const cfg = (await t.call('GET', `/api/auth-config?org=${priv}`)).data;
+    assert.equal(cfg.brand.id, firma); // privat wird nie gezeigt, Rückfall auf Firma mit Logo
+    const img = await fetch(`${t.base}/brand/${firma}`);
+    assert.equal(img.status, 200); assert.equal(img.headers.get('content-type'), 'image/png');
+    assert.equal((await fetch(`${t.base}/brand/${priv}`)).status, 404);
+    const me = (await t.call('GET', '/api/me', undefined, auth)).data;
+    assert.ok(me.orgs.find((o) => o.id === firma).logoV);
+  } finally { t.close(); }
+});

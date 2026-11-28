@@ -11,6 +11,7 @@ const api = require('./lib/api');
 const P = require('./lib/planner');
 const M = require('./lib/mailer');
 const K = require('./lib/kimai');
+const LOGO = require('./lib/logo');
 const { seedDefaultRules } = require('./lib/breaks');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -78,6 +79,12 @@ const server = http.createServer(async (req, res) => {
     if (url.startsWith('/api/')) return await api.handle(req, res, url);
     if (req.method !== 'GET' && req.method !== 'HEAD') return fail(res, 405, 'Nicht erlaubt');
     if (STATIC[url]) return sendAsset(req, res, STATIC[url]);
+    const bm = /^\/brand\/(\d+)$/.exec(url);
+    if (bm) {
+      const l = LOGO.publicLogo(Number(bm[1]));
+      if (!l) return send(res, 404, 'Nicht gefunden', 'text/plain; charset=utf-8');
+      return send(res, 200, l.buf, l.mime, { 'Cache-Control': 'public, max-age=3600' });
+    }
     if (url === '/' || url === '/admin' || /^\/h\/[A-Za-z0-9_-]{10,100}$/.test(url)) return sendAsset(req, res, PAGE);
     return send(res, 404, 'Nicht gefunden', 'text/plain; charset=utf-8');
   } catch (e) {

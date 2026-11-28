@@ -105,11 +105,21 @@
   Z.me = null; Z.orgId = null; Z.tab = null; Z.month = null;
   const root = () => document.getElementById('app');
 
+  /* Favicon und Logo der aktuellen Firma */
+  Z.setBrand = function (b) {
+    let link = document.querySelector('link[rel="icon"]');
+    if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.appendChild(link); }
+    if (b && b.v) { link.removeAttribute('type'); link.href = `/brand/${b.id}?v=${b.v}`; } else link.href = 'data:,';
+  };
+  Z.brandImg = (b, cls) => (b && b.v ? h('img', { class: cls, src: `/brand/${b.id}?v=${b.v}`, alt: '' }) : null);
+  const lastFirma = () => { try { return window.localStorage.getItem('ze_firma') || ''; } catch (e) { return ''; } };
+  Z.rememberFirma = (o) => { try { if (o && o.kind === 'firma') window.localStorage.setItem('ze_firma', String(o.id)); } catch (e) { /* ignore */ } };
+
   Z.loginMsg = '';
   Z.showLogin = async function (msg) {
     Z.me = null;
     let cfg = { oidc: false, password: 'all', label: 'Pocket ID', passwordHere: true };
-    try { cfg = await (await fetch('/api/auth-config', { headers: { 'X-Requested-With': 'zeiterfassung' } })).json(); } catch (e) { /* Standard */ }
+    try { cfg = await (await fetch('/api/auth-config?org=' + encodeURIComponent(lastFirma()), { headers: { 'X-Requested-With': 'zeiterfassung' } })).json(); } catch (e) { /* Standard */ }
     const note = msg || Z.loginMsg; Z.loginMsg = '';
     const login = h('input', { type: 'text', autocomplete: 'username', autocapitalize: 'none', required: true });
     const pw = h('input', { type: 'password', autocomplete: 'current-password', required: true });
@@ -122,7 +132,9 @@
       h('label', {}, 'Benutzername', login),
       h('label', {}, 'Passwort', pw),
       err, h('button', { class: cfg.oidc ? 'btn ghost' : 'btn', type: 'submit' }, 'Mit Passwort anmelden'));
+    Z.setBrand(cfg.brand);
     Z.mount(root(), h('div', { class: 'login card sect' },
+      Z.brandImg(cfg.brand, 'login-logo'),
       h('h1', {}, 'Zeiterfassung'),
       note ? h('div', { class: 'warnbox' }, note) : null,
       cfg.oidc ? h('a', { class: 'btn big', href: '/api/oidc/start', role: 'button' }, `Mit ${cfg.label} anmelden`) : null,
@@ -174,9 +186,13 @@
       me.canPrivate ? h('option', { value: 'new' }, '+ Neue private Zeiterfassung …') : null);
     const tabs = visibleTabs();
     const body = h('div', { class: 'sect', id: 'view' });
+    Z.rememberFirma(o);
+    Z.setBrand(o && o.kind === 'firma' && o.logoV ? { id: o.id, v: o.logoV } : null);
     Z.mount(root(),
       h('div', { class: 'hdr' },
-        h('div', { class: 'brand' }, h('small', {}, 'Zeiterfassung'), h('h1', {}, o ? o.name : me.person.name), o ? h('span', { class: 'sub small' }, me.person.name, o.kind === 'privat' ? ' · privat' : '') : null),
+        h('div', { class: 'brandrow' },
+          o && o.kind === 'firma' && o.logoV ? Z.brandImg({ id: o.id, v: o.logoV }, 'hdr-logo') : null,
+          h('div', { class: 'brand' }, h('small', {}, 'Zeiterfassung'), h('h1', {}, o ? o.name : me.person.name), o ? h('span', { class: 'sub small' }, me.person.name, o.kind === 'privat' ? ' · privat' : '') : null)),
         h('div', { class: 'who' }, me.orgs.length || me.canPrivate ? sel : null,
           me.via === 'session' ? h('button', { class: 'btn link', onclick: Z.act(async () => { await Z.post('/api/logout'); Z.me = null; Z.showLogin(); }) }, 'Abmelden') : null)),
       tabs.length > 1 ? h('nav', { role: 'tablist' }, tabs.map(([k, label]) => h('button', { role: 'tab', 'aria-selected': k === Z.tab ? 'true' : 'false', onclick: () => { Z.tab = k; Z.render(); } }, label))) : null,

@@ -194,3 +194,7 @@ table.t .btn.link{color:var(--fg);font-size:inherit;padding:0;font-weight:500}
 .rule input,.rule select{width:100%;color:var(--fg)}
 .rule > span:empty{display:none}
 .rule:has(> span:empty){grid-template-columns:1fr 1fr auto}
+
+.login-logo{display:block;max-width:220px;max-height:80px;margin:0 auto 4px;object-fit:contain}
+.brandrow{display:flex;align-items:center;gap:12px}
+.hdr-logo{height:40px;max-width:120px;object-fit:contain}
