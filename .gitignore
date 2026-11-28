@@ -1,0 +1,14 @@
+# Laufzeitdaten: Datenbank mit Personen, Zeiten, Mailkonten und verschlüsselten Zugangsdaten
+data/
+*.db
+*.db-wal
+*.db-shm
+# Zugangsdaten und lokale Konfiguration
+.env
+.env.*
+!.env.example
+# Sonstiges
+node_modules/
+*.log
+.DS_Store
+*.tar.gz

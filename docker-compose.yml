@@ -1,0 +1,14 @@
+services:
+  zeiterfassung:
+    build: .
+    container_name: zeiterfassung
+    restart: unless-stopped
+    ports:
+      - "36700:3000"
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+      PORT: "3000"
+      TRUST_PROXY: "1"      # hinter Nginx Proxy Manager / Cloudflare
+    volumes:
+      - ./data:/data        # Datenbank + Schlüssel: regelmäßig sichern!
