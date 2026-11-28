@@ -124,7 +124,7 @@
   async function kimai(inner) {
     const { config: c, orgs } = await Z.get('/api/super/kimai');
     const redraw = () => kimai(inner);
-    const f = { url: c.url, token: '', enabled: c.enabled, defaultOrg: c.defaultOrg || '', applyBreaks: c.applyBreaks, since: c.since, intervalMin: c.intervalMin };
+    const f = { url: c.url, token: '', enabled: c.enabled, defaultOrg: c.defaultOrg || '', applyBreaks: c.applyBreaks, localTime: c.localTime, since: c.since, intervalMin: c.intervalMin };
     const usersBox = h('div', { class: 'sect' });
     Z.mount(inner,
       h('div', { class: 'card sect' }, h('h2', {}, 'Kimai-Verbindung (nur lesend)'),
@@ -137,6 +137,8 @@
           h('label', {}, 'Abgleich alle (Min, mind. 5)', h('input', { type: 'number', min: 5, max: 1440, value: f.intervalMin, oninput: (e) => { f.intervalMin = Number(e.target.value); } }))),
         h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: f.enabled, onchange: (e) => { f.enabled = e.target.checked; } }), 'Automatischen Abgleich einschalten'),
         h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: f.applyBreaks, onchange: (e) => { f.applyBreaks = e.target.checked; } }), 'Pausen nach meinen Regeln berechnen, wenn Kimai keine Pause liefert'),
+        h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: f.localTime, onchange: (e) => { f.localTime = e.target.checked; } }), 'Kimai-Zeiten als Ortszeit lesen (Zeitzonenangabe ignorieren)'),
+        h('p', { class: 'field-note' }, 'Liefert Kimai bei jeder Zeit +0000, obwohl in Kimai die Ortszeit steht (z. B. 05:30), muss das eingeschaltet sein. Nach einer Änderung „Jetzt abgleichen“ drücken, damit bestehende Buchungen korrigiert werden.'),
         h('p', { class: 'field-note' }, 'Der Token braucht Administrator-Rechte in Kimai (Profil → API), damit die Zeiten aller Mitarbeiter gelesen werden können. Der Token wird verschlüsselt gespeichert.'),
         c.lastSync ? h('div', { class: 'okbox small' }, `Letzter Abgleich ${Z.stamp(c.lastSync)}: ${c.lastStatus || ''}`) : null,
         h('div', { class: 'form' },

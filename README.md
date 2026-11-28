@@ -66,6 +66,9 @@ Zielfirma, „importieren ab“ → Verbindung testen → Kimai-Benutzer den Per
 Danach läuft der Abgleich automatisch. Importierte Buchungen sind schreibgeschützt, solange die Verbindung aktiv ist.
 Zum Umstieg die Verbindung abschalten; die Buchungen bleiben als normale Daten erhalten.
 
+„Kimai-Zeiten als Ortszeit lesen“ (Standard: an): Manche Kimai-Installationen liefern jede Zeit mit `+0000`, obwohl die
+Uhrzeit die angezeigte Ortszeit ist. Die App ignoriert dann die Zonenangabe und übernimmt die Uhrzeit, wie sie in Kimai steht.
+
 ## Betrieb
 
 * **Sicherung:** Ordner `data/` (enthält `zeit.db` und `app.key`) regelmäßig sichern, z. B. mit dem bestehenden TrueNAS-Backup.

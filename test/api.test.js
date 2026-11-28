@@ -279,6 +279,11 @@ test('Kimai: Verbindung, Zuordnung, Abgleich, Schreibschutz, Löschabgleich', as
   assert.equal(k.length, 2);
   const long = k.find((e) => e.kimaiId === 501);
   assert.equal(long.start, '08:00'); assert.equal(long.end, '16:00'); assert.equal(long.pauseMin, 30); assert.equal(long.pauseAuto, true);
+  // Kimai meldet Ortszeit mit +0000: Uhrzeit bleibt, wie sie in Kimai steht
+  state.timesheets[0].begin = `${ym}-02T08:00:00+0000`; state.timesheets[0].end = `${ym}-02T16:00:00+0000`;
+  assert.equal((await S.call('POST', '/api/super/kimai/sync', {}, admin)).status, 200);
+  const k0 = (await S.call('GET', `/api/o/${st.org}/time/state?month=${ym}`, undefined, st.annaTok)).data.entries.find((e) => e.kimaiId === 501);
+  assert.equal(k0.start, '08:00'); assert.equal(k0.end, '16:00');
   // Schreibschutz, solange aktiv
   await S.call('PUT', '/api/super/kimai', { enabled: true }, admin);
   assert.equal((await S.call('PATCH', `/api/o/${st.org}/time/entries/${long.id}`, { end: '15:00' }, admin)).status, 409);
