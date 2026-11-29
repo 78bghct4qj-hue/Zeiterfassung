@@ -78,7 +78,7 @@ test.after(() => { S.close(); P.close(); setImmediate(() => process.exit(0)); })
 
 test('Einrichtung: Pflichtfelder, Geheimnis wird nicht ausgegeben', async () => {
   assert.equal((await S.call('PUT', '/api/super/auth', { enabled: true }, admin)).status, 400);
-  assert.equal((await S.call('PUT', '/api/super/auth', { links: false }, admin)).status, 400);
+  assert.equal((await S.call('PUT', '/api/super/auth', { password: 'super' }, admin)).status, 400);
   const r = await S.call('PUT', '/api/super/auth', { issuer: P.st.base, clientId: 'zeit', secret: 'geheim', publicUrl: S.base, enabled: true }, admin);
   assert.equal(r.status, 200);
   assert.equal(r.data.callbackUrl, S.base + '/api/oidc/callback');
@@ -139,17 +139,13 @@ test('Manipulation: falscher state, falsche nonce, falsche Signatur, fremdes Coo
   assert.match(msg(cb.headers.get('location')), /Ungültiger Anmeldevorgang/);
 });
 
-test('Nur Pocket ID: Links aus, Passwort nur für Betreiber, Lösen beendet Sitzungen', async () => {
+test('Nur Pocket ID: Passwort nur für Betreiber, Lösen beendet Sitzungen', async () => {
   const people = (await S.call('GET', `/api/o/${org}/admin/members`, undefined, admin)).data.people;
   const ben = people.find((p) => p.name === 'Ben Bauer');
-  const tok = (await S.call('POST', `/api/o/${org}/admin/members/${ben.id}/link`, {}, admin)).data.token;
-  assert.equal((await S.call('GET', '/api/me', undefined, { token: tok })).status, 200);
   await S.call('PATCH', `/api/super/persons/${ben.id}`, { login: 'ben', password: 'ben-passwort-123' }, admin);
   assert.equal((await S.call('POST', '/api/login', { login: 'ben', password: 'ben-passwort-123' })).status, 200);
 
-  assert.equal((await S.call('PUT', '/api/super/auth', { links: false, password: 'super' }, admin)).status, 200);
-  const t = await S.call('GET', '/api/me', undefined, { token: tok });
-  assert.equal(t.status, 401); assert.match(t.data.error, /Links sind abgeschaltet/);
+  assert.equal((await S.call('PUT', '/api/super/auth', { password: 'super' }, admin)).status, 200);
   assert.equal((await S.call('POST', '/api/login', { login: 'ben', password: 'ben-passwort-123' })).status, 403);
   assert.equal((await S.call('POST', '/api/login', { login: 'lorenz', password: 'test-passwort-123' })).status, 200);
 

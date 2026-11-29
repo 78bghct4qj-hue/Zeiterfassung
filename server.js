@@ -52,8 +52,8 @@ function asset(buf, type, cache) {
     br: zlib.brotliCompressSync(buf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 } }), gz: zlib.gzipSync(buf, { level: 9 }) };
 }
 const read = (f) => fs.readFileSync(path.join(PUBLIC_DIR, f));
-// Alle Skripte in fester Reihenfolge zu einer Datei zusammenfassen: eine Anfrage statt vier.
-const bundle = Buffer.concat(['core.js', 'time.js', 'admin.js', 'super.js'].map((f) => Buffer.concat([read(f), Buffer.from('\n')])));
+// Alle Skripte in fester Reihenfolge zu einer Datei zusammenfassen: eine Anfrage statt sechs.
+const bundle = Buffer.concat(['core.js', 'time.js', 'markt.js', 'admin.js', 'settings.js', 'super.js'].map((f) => Buffer.concat([read(f), Buffer.from('\n')])));
 const STATIC = {
   '/static/style.css': asset(read('style.css'), 'text/css; charset=utf-8', 'no-cache'),
   '/static/app.js': asset(bundle, 'application/javascript; charset=utf-8', 'no-cache'),
@@ -90,7 +90,9 @@ const server = http.createServer(async (req, res) => {
       if (!l) return send(res, 404, 'Nicht gefunden', 'text/plain; charset=utf-8');
       return send(res, 200, l.buf, l.mime, { 'Cache-Control': 'public, max-age=3600' });
     }
-    if (url === '/' || url === '/admin' || /^\/h\/[A-Za-z0-9_-]{10,100}$/.test(url)) return sendAsset(req, res, PAGE);
+    if (url === '/') return sendAsset(req, res, PAGE);
+    // Alte persönliche Links und Lesezeichen führen zur Anmeldung
+    if (url === '/admin' || url.startsWith('/h/')) { res.writeHead(302, { Location: '/', 'Cache-Control': 'no-store' }); return res.end(); }
     return send(res, 404, 'Nicht gefunden', 'text/plain; charset=utf-8');
   } catch (e) {
     if (e.message === 'bad json' || e.message === 'too large') return fail(res, 400, 'Ungültige Anfrage');

@@ -1,34 +1,25 @@
 'use strict';
-/* Betreiber (Firmen, Personen, Mailkonten, Kimai) und Konto */
+/* Einstellungen: Mein Konto und – nur für den Betreiber – Firmen, Personen, Anmeldung, Mailkonten, Kimai */
 (function () {
   const { h } = Z;
-  let sub = 'firmen';
-
-  Z.views.betreiber = async function (body) {
-    const tabs = [['firmen', 'Firmen'], ['personen', 'Personen'], ['anmeldung', 'Anmeldung'], ['mail', 'Mailkonten'], ['kimai', 'Kimai']];
-    const inner = h('div', { class: 'sect' });
-    Z.mount(body, h('nav', {}, tabs.map(([k, l]) => h('button', { 'aria-selected': k === sub ? 'true' : 'false', onclick: () => { sub = k; Z.views.betreiber(body); } }, l))), inner);
-    const fn = { firmen, personen, anmeldung, mail, kimai }[sub];
-    try { await fn(inner); } catch (e) { Z.mount(inner, h('div', { class: 'badbox' }, e.message)); }
-  };
-
+  const sup = () => Z.me.person.isSuper;
+  const sys = (key, label, hint, render) => Z.section({ key, group: 'system', label, hint, show: sup, render });
   /* ---------- Firmen ---------- */
-  async function firmen(inner) {
+  sys('firmen', 'Firmen', 'neue Firma anlegen', async function firmen(inner) {
     const list = await Z.get('/api/super/orgs');
     const name = h('input', { type: 'text', class: 'wide', placeholder: 'Name der neuen Firma', maxlength: 80 });
-    Z.mount(inner, h('div', { class: 'card sect' }, h('h2', {}, 'Firmen'),
-      h('p', { class: 'sub' }, 'Jede Firma hat eigene Mitarbeiter, Pausenregeln, Empfänger und Planung. Zwischen den Firmen schaltest du oben um.'),
-      list.map((o) => h('div', { class: 'row' }, h('b', {}, o.name), h('span', { class: 'sub' }, o.active ? '' : 'inaktiv'))),
-      name, h('button', { class: 'btn', onclick: Z.act(async () => { if (!name.value.trim()) return; const r = await Z.post('/api/super/orgs', { name: name.value }); Z.me = r.me; Z.orgId = r.id; Z.toast('Firma angelegt'); Z.render(); }) }, 'Firma anlegen')));
-  }
+    Z.mount(inner, h('section', { class: 'card sect' },
+      h('p', { class: 'sub small' }, 'Jede Firma hat eigene Mitarbeiter, Pausenregeln, Empfänger und Planung. Zwischen den Firmen schaltest du oben rechts um.'),
+      h('div', { class: 'list' }, list.map((o) => h('div', { class: 'row spread item' }, h('b', {}, o.name), h('span', { class: 'sub small' }, o.active ? '' : 'inaktiv')))),
+      h('div', { class: 'row nowrap' }, name, h('button', { class: 'btn', onclick: Z.act(async () => { if (!name.value.trim()) return; const r = await Z.post('/api/super/orgs', { name: name.value }); Z.me = r.me; Z.toast('Firma angelegt'); Z.switchOrg(r.id); }) }, 'Anlegen'))));
+  });
 
   /* ---------- Personen ---------- */
-  async function personen(inner) {
+  sys('personen', 'Personen und Zugänge', 'Pocket-ID-Verknüpfung, Notfall-Passwort', async function personen(inner) {
     const list = await Z.get('/api/super/persons');
     const redraw = () => personen(inner);
-    Z.mount(inner, h('div', { class: 'card sect' }, h('h2', {}, 'Personen & Logins'),
-      h('p', { class: 'sub' }, 'Angemeldet wird über Pocket ID. Benutzername und Passwort sind nur noch als Notfallzugang für den Betreiber nötig.'),
-      h('div', { class: 'warnbox' }, 'Hinweis: Als Betreiber kannst du Passwörter setzen. Private Bereiche kannst du in der App trotzdem nicht öffnen; sie sind nur nach Anmeldung des Inhabers erreichbar. Wer direkt Zugriff auf Server und Datenbank hat, kann Daten allerdings technisch lesen.'),
+    Z.mount(inner, h('section', { class: 'card sect' },
+      h('p', { class: 'sub small' }, 'Angemeldet wird über Pocket ID. Benutzername und Passwort brauchst du nur als Notfallzugang. Private Bereiche anderer kannst du auch als Betreiber nicht öffnen.'),
       list.map((p) => h('div', { class: 'person' },
         h('div', { class: 'row' }, h('b', {}, p.name), h('span', { class: 'sub small' }, [p.isSuper ? 'Betreiber' : '', p.oidc ? 'Pocket ID' + (p.oidcEmail ? ': ' + p.oidcEmail : '') : 'Pocket ID fehlt', p.login ? 'Login: ' + p.login : '', p.hasPassword ? '' : (p.login ? 'ohne Passwort' : ''), p.active ? '' : 'inaktiv'].filter(Boolean).join(' · '))),
         h('div', { class: 'form' },
@@ -36,13 +27,13 @@
           h('button', { class: 'btn link', onclick: Z.act(async () => { const pw = window.prompt('Neues Passwort (mindestens 10 Zeichen):'); if (!pw) return; await Z.patch(`/api/super/persons/${p.id}`, { password: pw }); Z.toast('Passwort gesetzt'); redraw(); }) }, 'Passwort setzen'),
           p.oidc ? h('button', { class: 'btn link', onclick: Z.act(async () => { if (!Z.confirm(`Pocket-ID-Verknüpfung von ${p.name} lösen? Beim nächsten Login wird wieder über den Namen zugeordnet.`)) return; await Z.del(`/api/super/persons/${p.id}/oidc`); redraw(); }) }, 'Pocket ID lösen') : null,
           p.id !== Z.me.person.id ? h('button', { class: 'btn link', onclick: Z.act(async () => { await Z.patch(`/api/super/persons/${p.id}`, { active: !p.active }); redraw(); }) }, p.active ? 'Deaktivieren' : 'Aktivieren') : null)))));
-  }
+  });
 
   /* ---------- Anmeldung (Pocket ID) ---------- */
-  async function anmeldung(inner, pre) {
+  sys('anmeldung', 'Anmeldung (Pocket ID)', 'Verbindung, offene Anmeldungen, Passwort-Regeln', async function anmeldung(inner, pre) {
     const d = pre || await Z.get('/api/super/auth');
     const c = d.config; const redraw = (r) => anmeldung(inner, r);
-    const f = { issuer: c.issuer, clientId: c.clientId, secret: '', publicUrl: c.publicUrl || location.origin, label: c.label, enabled: c.enabled, links: c.links, password: c.password, passwordScope: c.passwordScope };
+    const f = { issuer: c.issuer, clientId: c.clientId, secret: '', publicUrl: c.publicUrl || location.origin, label: c.label, enabled: c.enabled, password: c.password, passwordScope: c.passwordScope };
     const inp = (k, label, type, extra) => h('label', {}, label, h('input', { type: type || 'text', value: f[k], oninput: (e) => { f[k] = e.target.value; }, ...(extra || {}) }));
     const pend = d.pending.map((p) => {
       const sel = h('select', {}, h('option', { value: '' }, '– Person wählen –'), d.persons.filter((x) => !x.oidc).map((x) => h('option', { value: x.id }, x.name)));
@@ -50,7 +41,7 @@
         h('div', { class: 'row' }, h('b', {}, p.name || p.username || p.email), h('span', { class: 'sub small' }, [p.email, p.reason, Z.stamp(p.ts)].filter(Boolean).join(' · '))),
         h('div', { class: 'form' }, sel,
           h('button', { class: 'btn small', onclick: Z.act(async () => { if (!sel.value) { Z.toast('Bitte eine Person wählen', true); return; } redraw(await Z.post('/api/super/auth/pending/assign', { sub: p.sub, personId: Number(sel.value) })); Z.toast('Zugeordnet'); }) }, 'Zuordnen'),
-          h('button', { class: 'btn ghost small', onclick: Z.act(async () => { redraw(await Z.post('/api/super/auth/pending/assign', { sub: p.sub, create: true })); Z.toast('Person angelegt und zugeordnet. Jetzt noch der Firma zuweisen (Verwaltung → Team).'); }) }, 'Als neue Person anlegen'),
+          h('button', { class: 'btn ghost small', onclick: Z.act(async () => { redraw(await Z.post('/api/super/auth/pending/assign', { sub: p.sub, create: true })); Z.toast('Person angelegt und zugeordnet. Jetzt noch im Team der Firma aufnehmen.'); }) }, 'Als neue Person anlegen'),
           h('button', { class: 'btn link', onclick: Z.act(async () => { redraw(await Z.post('/api/super/auth/pending/dismiss', { sub: p.sub })); }) }, 'Verwerfen')));
     });
     const missing = d.persons.filter((x) => !x.oidc);
@@ -58,7 +49,7 @@
       d.pending.length ? h('div', { class: 'card sect' }, h('h2', {}, `Offene Anmeldungen (${d.pending.length})`),
         h('p', { class: 'sub' }, 'Diese Pocket-ID-Konten konnten keiner Person automatisch zugeordnet werden (Name nicht gefunden oder nicht eindeutig).'), pend) : null,
       h('div', { class: 'card sect' }, h('h2', {}, 'Anmeldung über Pocket ID'),
-        h('p', { class: 'sub' }, 'Beim ersten Login wird jedes Pocket-ID-Konto über den Namen der passenden Person zugeordnet und danach fest verknüpft. Betreiberkonten verknüpfst du selbst unter „Konto“.'),
+        h('p', { class: 'sub' }, 'Beim ersten Login wird jedes Pocket-ID-Konto über den Namen der passenden Person zugeordnet und danach fest verknüpft. Dein eigenes Betreiberkonto verknüpfst du unter „Mein Konto“.'),
         d.callbackUrl ? h('div', { class: 'okbox small' }, 'In Pocket ID als Callback-URL eintragen: ', h('span', { class: 'mono' }, d.callbackUrl)) : null,
         h('div', { class: 'grid2' },
           inp('issuer', 'Pocket-ID-Adresse', 'url', { placeholder: 'https://id.biohofmayer.cloud' }),
@@ -67,18 +58,17 @@
           h('label', {}, c.hasSecret ? 'Client-Secret (leer = unverändert)' : 'Client-Secret', h('input', { type: 'password', autocomplete: 'new-password', oninput: (e) => { f.secret = e.target.value; } })),
           inp('label', 'Name auf dem Anmeldeknopf')),
         h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: f.enabled, onchange: (e) => { f.enabled = e.target.checked; } }), 'Anmeldung über Pocket ID einschalten'),
-        h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !f.links, onchange: (e) => { f.links = !e.target.checked; } }), 'Persönliche Links abschalten (alle melden sich über Pocket ID an)'),
         h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: f.password === 'super', onchange: (e) => { f.password = e.target.checked ? 'super' : 'all'; } }), 'Passwort-Anmeldung nur noch für den Betreiber (Notfallzugang)'),
         h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: f.passwordScope === 'local', onchange: (e) => { f.passwordScope = e.target.checked ? 'local' : 'all'; } }), 'Passwort-Anmeldung nur im Heimnetz'),
         h('p', { class: 'field-note' }, d.localNow ? 'Du bist gerade direkt im Heimnetz verbunden (erkannt: ' + d.seenIp + '). Nur dann lässt sich das einschalten.' : 'Du bist gerade über das Internet bzw. Cloudflare verbunden (erkannt: ' + d.seenIp + '). Im Heimnetz geht der Zugriff nur über die interne Adresse, nicht über time.biohofmayer.cloud.'),
-        h('p', { class: 'field-note' }, `${d.linked} Personen verknüpft, ${missing.length} noch nicht${missing.length && missing.length <= 12 ? ': ' + missing.map((x) => x.name).join(', ') : ''}. Schalte Links erst ab, wenn alle verknüpft sind.`),
+        h('p', { class: 'field-note' }, `${d.linked} Personen verknüpft, ${missing.length} noch nicht${missing.length && missing.length <= 12 ? ': ' + missing.map((x) => x.name).join(', ') : ''}.`),
         h('div', { class: 'form' },
           h('button', { class: 'btn', onclick: Z.act(async () => { const b = { ...f }; if (!b.secret) delete b.secret; redraw(await Z.put('/api/super/auth', b)); Z.toast('Gespeichert'); }) }, 'Speichern'),
           h('button', { class: 'btn ghost', onclick: Z.act(async () => { const r = await Z.post('/api/super/auth/test'); Z.toast(r.message); }) }, 'Verbindung testen'))));
-  }
+  });
 
   /* ---------- Mailkonten ---------- */
-  async function mail(inner) {
+  sys('mail', 'Mailkonten', 'SMTP für den Versand der Nachweise', async function mail(inner) {
     const accounts = await Z.get('/api/super/mail');
     const redraw = () => mail(inner);
     const edit = (a) => {
@@ -118,10 +108,10 @@
           h('button', { class: 'btn link', onclick: () => Z.mount(inner, edit(a)) }, 'Bearbeiten'),
           h('button', { class: 'btn link', onclick: Z.act(async () => { if (!Z.confirm(`Mailkonto „${a.name}“ löschen? Firmen, die es nutzen, verlieren den automatischen Versand.`)) return; await Z.del(`/api/super/mail/${a.id}`); redraw(); }) }, 'Löschen')))) : h('p', { class: 'sub' }, 'Noch kein Mailkonto.'),
       h('button', { class: 'btn', onclick: () => Z.mount(inner, edit(null)) }, 'Mailkonto hinzufügen')));
-  }
+  });
 
   /* ---------- Kimai ---------- */
-  async function kimai(inner) {
+  sys('kimai', 'Kimai', 'Zeiten aus Kimai übernehmen', async function kimai(inner) {
     const { config: c, orgs } = await Z.get('/api/super/kimai');
     const redraw = () => kimai(inner);
     const f = { url: c.url, token: '', enabled: c.enabled, defaultOrg: c.defaultOrg || '', applyBreaks: c.applyBreaks, localTime: c.localTime, since: c.since, intervalMin: c.intervalMin };
@@ -148,7 +138,7 @@
       h('div', { class: 'card sect' }, h('h3', {}, 'Zuordnung der Kimai-Benutzer'),
         h('p', { class: 'sub' }, 'Ordne jeden Kimai-Benutzer einer Person hier zu. Namensgleiche Personen werden vorgeschlagen.'),
         h('button', { class: 'btn ghost', onclick: Z.act(async () => { await loadUsers(usersBox); }) }, 'Kimai-Benutzer laden'), usersBox));
-  }
+  });
 
   async function loadUsers(box) {
     const { users, persons } = await Z.get('/api/super/kimai/users');
@@ -161,21 +151,38 @@
     }));
   }
 
-  /* ---------- Konto ---------- */
-  Z.views.konto = async function (body) {
+  /* ---------- Mein Konto ---------- */
+  Z.section({ key: 'konto', group: 'konto', label: 'Anmeldung und Passwort', hint: () => Z.me.person.name, show: () => true, async render(inner) {
     const me = Z.me.person;
     const cur = h('input', { type: 'password', autocomplete: 'current-password', required: true });
     const nw = h('input', { type: 'password', autocomplete: 'new-password', minlength: 10, required: true });
-    Z.mount(body,
-      Z.me.oidcReady ? h('div', { class: 'card sect' }, h('h2', {}, Z.me.oidcLabel),
-        me.oidc ? h('div', { class: 'okbox' }, `Dein Zugang ist mit ${Z.me.oidcLabel} verknüpft.`)
-          : h('div', { class: 'sect' }, h('p', { class: 'sub' }, `Verknüpfe deinen Zugang mit deinem ${Z.me.oidcLabel}-Konto. Danach meldest du dich nur noch darüber an.`),
-            h('a', { class: 'btn', href: '/api/oidc/start?link=1', role: 'button' }, `Mein ${Z.me.oidcLabel}-Konto verknüpfen`))) : null,
+    Z.mount(inner,
+      Z.me.oidcReady ? h('section', { class: 'card sect' }, h('h3', {}, Z.me.oidcLabel),
+        me.oidc ? h('div', { class: 'okbox small' }, `Dein Zugang ist mit ${Z.me.oidcLabel} verknüpft.`)
+          : h('div', { class: 'sect' }, h('p', { class: 'sub small' }, `Verknüpfe deinen Zugang mit deinem ${Z.me.oidcLabel}-Konto. Danach meldest du dich nur noch darüber an.`),
+            h('a', { class: 'btn', href: '/api/oidc/start?link=1', role: 'button' }, `Mit ${Z.me.oidcLabel} verknüpfen`))) : null,
       me.hasPassword ? h('form', { class: 'card sect', onsubmit: Z.act(async (ev) => {
         ev.preventDefault();
         await Z.post('/api/me/password', { current: cur.value, next: nw.value }); cur.value = ''; nw.value = ''; Z.toast('Passwort geändert');
-      }) }, h('h2', {}, 'Passwort ändern'),
-      h('div', { class: 'grid2' }, h('label', {}, 'Aktuelles Passwort', cur), h('label', {}, 'Neues Passwort (mind. 10 Zeichen)', nw)),
-      h('button', { class: 'btn', type: 'submit' }, 'Ändern')) : null);
-  };
+      }) }, h('h3', {}, 'Passwort ändern'),
+      h('div', { class: 'grid2' }, h('label', { class: 'field' }, 'Aktuelles Passwort', cur), h('label', { class: 'field' }, 'Neues Passwort (mind. 10 Zeichen)', nw)),
+      h('button', { class: 'btn save', type: 'submit' }, 'Ändern')) : null,
+      h('section', { class: 'card sect' }, h('h3', {}, 'Auf diesem Gerät'),
+        Z.standalone() ? h('p', { class: 'sub small' }, 'Die App ist installiert.') : h('p', { class: 'sub small' }, 'Lege die Zeiterfassung als App auf den Startbildschirm. Sie öffnet sich dann ohne Browserleiste.'),
+        h('div', { class: 'row' }, Z.installButton(),
+          h('button', { class: 'btn ghost', onclick: Z.act(async () => { await Z.post('/api/logout'); Z.me = null; history.replaceState(null, '', '/'); Z.showLogin(); }) }, 'Abmelden'))));
+  } });
+
+  Z.section({ key: 'privat', group: 'konto', label: 'Private Zeiterfassung', hint: 'eigene Nachweise, z. B. für einen Nebenjob', show: () => true, async render(inner) {
+    const own = Z.me.orgs.filter((x) => x.kind === 'privat');
+    const name = h('input', { type: 'text', class: 'wide', maxlength: 80, placeholder: 'z. B. Name des Arbeitgebers' });
+    Z.mount(inner, h('section', { class: 'card sect' },
+      h('p', { class: 'sub small' }, 'Nur du siehst diese Zeiten – auch der Betreiber und die Firmen-Admins nicht. Umschalten kannst du oben rechts.'),
+      own.length ? h('div', { class: 'list' }, own.map((x) => h('button', { class: 'navrow', type: 'button', onclick: () => { Z.switchOrg(x.id); Z.go('zeit'); } }, h('b', {}, x.name), h('span', { class: 'chev' }, '›')))) : null,
+      h('div', { class: 'row nowrap' }, name, h('button', { class: 'btn', onclick: Z.act(async () => {
+        if (!name.value.trim()) { Z.toast('Bitte einen Namen eingeben', true); return; }
+        const r = await Z.post('/api/me/private-orgs', { name: name.value });
+        Z.me = r.me; Z.switchOrg(r.id); Z.go('zeit');
+      }) }, 'Anlegen'))));
+  } });
 })();

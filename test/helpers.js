@@ -13,7 +13,6 @@ function boot(extraEnv = {}) {
       async function call(method, url, body, auth = {}) {
         const headers = { 'Content-Type': 'application/json', 'X-Requested-With': 'zeiterfassung' };
         if (auth.cookie) headers.Cookie = auth.cookie;
-        if (auth.token) headers['X-Helper-Token'] = auth.token;
         if (auth.headers) Object.assign(headers, auth.headers);
         const r = await fetch(base + url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
         const ct = r.headers.get('content-type') || '';

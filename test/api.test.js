@@ -30,22 +30,28 @@ test('Anmeldung: falsches Passwort, Sperre, Sitzung', async () => {
   assert.equal(r.status, 403);
 });
 
-test('Mitarbeiter anlegen, Links, Token-Anmeldung', async () => {
+test('Mitarbeiter anlegen und mit eigenem Zugang anmelden', async () => {
   const org = (await S.call('GET', '/api/me', undefined, admin)).data.orgs[0].id; st.org = org;
   const r = await S.call('POST', `/api/o/${org}/admin/members`, { names: ['Anna Beispiel', 'Ben Muster'] }, admin);
   assert.equal(r.status, 200);
   const people = r.data.people; const anna = people.find((p) => p.name === 'Anna Beispiel'); const ben = people.find((p) => p.name === 'Ben Muster');
   st.anna = anna.id; st.ben = ben.id;
-  const l = await S.call('POST', `/api/o/${org}/admin/members/${anna.id}/link`, {}, admin);
-  st.annaTok = { token: l.data.token };
-  const l2 = await S.call('POST', `/api/o/${org}/admin/links/missing`, {}, admin);
-  assert.ok(l2.data.created.some((c) => c.name === 'Ben Muster'));
-  st.benTok = { token: l2.data.created.find((c) => c.name === 'Ben Muster').token };
+  assert.equal(anna.oidc, false); assert.equal(anna.lastSeen, null);
+  const loginFor = async (id, login, pw) => {
+    await S.call('PATCH', `/api/super/persons/${id}`, { login, password: pw }, admin);
+    const l = await S.call('POST', '/api/login', { login, password: pw }); assert.equal(l.status, 200);
+    return { cookie: l.cookie };
+  };
+  st.annaTok = await loginFor(anna.id, 'anna', 'anna-passwort-12');
+  st.benTok = await loginFor(ben.id, 'benm', 'ben-passwort-123');
   const me = await S.call('GET', '/api/me', undefined, st.annaTok);
   assert.equal(me.status, 200); assert.equal(me.data.person.name, 'Anna Beispiel'); assert.equal(me.data.orgs[0].role, 'mitarbeiter');
-  assert.equal(me.data.canPrivate, false);
-  assert.equal((await S.call('GET', '/api/me', undefined, { token: 'x'.repeat(30) })).status, 401);
-  // Admin-Bereich ist für Token-Nutzer gesperrt
+  assert.ok((await S.call('GET', `/api/o/${org}/admin/members`, undefined, admin)).data.people.find((p) => p.id === anna.id).lastSeen);
+  // Alte persönliche Links funktionieren nicht mehr und führen zur Anmeldung
+  assert.equal((await S.call('GET', '/api/me', undefined, { headers: { 'X-Helper-Token': 'x'.repeat(30) } })).status, 401);
+  assert.equal((await fetch(`${S.base}/h/abcdefghijklmnopqrstuv`, { redirect: 'manual' })).status, 302);
+  assert.equal((await S.call('POST', `/api/o/${org}/admin/members/${anna.id}/link`, {}, admin)).status, 404);
+  // Admin-Bereich ist für Mitarbeiter gesperrt
   assert.equal((await S.call('GET', `/api/o/${org}/admin/settings`, undefined, st.annaTok)).status, 403);
   assert.equal((await S.call('GET', `/api/super/mail`, undefined, st.annaTok)).status, 403);
 });
@@ -190,12 +196,8 @@ test('Privater Bereich: nur der Eigentümer mit Passwort-Anmeldung', async () =>
   assert.equal(e.status, 200); assert.equal(e.data.entry.pauseMin, 0);
   const pdf = await S.call('GET', `/api/o/${oid}/time/export/pdf?month=${day(-1).slice(0, 7)}`, undefined, admin);
   assert.equal(pdf.status, 200); assert.match(pdf.headers.get('content-disposition'), /Lorenz_Test/);
-  // Token-Nutzer und andere Personen sehen nichts, auch nicht als Verwalter
-  assert.equal((await S.call('GET', `/api/o/${oid}/time/state`, undefined, st.annaTok)).status, 404);
-  const { db } = require('../lib/db'); const A = require('../lib/auth');
-  db.prepare("UPDATE persons SET login='anna', pw_hash=? WHERE id=?").run(A.hashPassword('anna-passwort-12'), st.anna);
-  const al = await S.call('POST', '/api/login', { login: 'anna', password: 'anna-passwort-12' });
-  const annaS = { cookie: al.cookie };
+  // Andere Personen sehen nichts, auch nicht als Verwalter
+  const annaS = st.annaTok;
   assert.equal((await S.call('GET', `/api/o/${oid}/time/state`, undefined, annaS)).status, 404);
   assert.equal((await S.call('GET', `/api/o/${oid}/admin/settings`, undefined, annaS)).status, 404);
   assert.equal((await S.call('GET', `/api/o/${st.org}/admin/settings`, undefined, annaS)).status, 403);
@@ -203,8 +205,6 @@ test('Privater Bereich: nur der Eigentümer mit Passwort-Anmeldung', async () =>
   const ap = await S.call('POST', '/api/me/private-orgs', { name: 'Annas privat' }, annaS);
   assert.equal((await S.call('GET', `/api/o/${ap.data.id}/time/state`, undefined, admin)).status, 404);
   assert.ok(!(await S.call('GET', '/api/me', undefined, admin)).data.orgs.some((o) => o.id === ap.data.id));
-  // Der Betreiber darf Anna die Bearbeitung nicht über den Link-Weg öffnen: Token-Nutzer bekommt keinen Privatbereich
-  assert.equal((await S.call('GET', '/api/me', undefined, st.annaTok)).data.orgs.some((o) => o.kind === 'privat'), false);
 });
 
 test('Planer: Zusage, Plan, Übernahme in die Zeiterfassung', async () => {
@@ -307,5 +307,6 @@ test('Betreiber: Benutzername und Passwort für Personen', async () => {
   const cp = await S.call('POST', '/api/me/password', { current: 'langes-passwort-99', next: 'neues-passwort-100' }, { cookie: l.cookie });
   assert.equal(cp.status, 200);
   assert.equal((await S.call('GET', '/api/me', undefined, { cookie: l.cookie })).status, 401); // alte Sitzung ungültig
-  assert.equal((await S.call('PATCH', `/api/super/persons/${st.ben}`, { login: 'x' }, st.benTok)).status, 403);
+  const l2 = await S.call('POST', '/api/login', { login: 'ben', password: 'neues-passwort-100' });
+  assert.equal((await S.call('PATCH', `/api/super/persons/${st.ben}`, { login: 'x' }, { cookie: l2.cookie })).status, 403);
 });
