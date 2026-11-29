@@ -57,6 +57,11 @@ const bundle = Buffer.concat(['core.js', 'time.js', 'admin.js', 'super.js'].map(
 const STATIC = {
   '/static/style.css': asset(read('style.css'), 'text/css; charset=utf-8', 'no-cache'),
   '/static/app.js': asset(bundle, 'application/javascript; charset=utf-8', 'no-cache'),
+  '/manifest.webmanifest': asset(read('manifest.webmanifest'), 'application/manifest+json; charset=utf-8', 'no-cache'),
+  '/sw.js': asset(read('sw.js'), 'application/javascript; charset=utf-8', 'no-cache'),
+  '/static/icon-180.png': asset(read('icon-180.png'), 'image/png', 'public, max-age=86400'),
+  '/static/icon-192.png': asset(read('icon-192.png'), 'image/png', 'public, max-age=86400'),
+  '/static/icon-512.png': asset(read('icon-512.png'), 'image/png', 'public, max-age=86400'),
 };
 // Versionskennung an die Dateinamen hängen, damit Browser und Cloudflare nach einem Update nie alte Dateien liefern.
 const ver = (k) => STATIC[k].etag.replace(/"/g, '');

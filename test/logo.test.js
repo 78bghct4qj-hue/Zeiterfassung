@@ -58,3 +58,14 @@ test('Logo der Firma für Anmeldeseite und Favicon, private Bereiche bleiben ver
     assert.ok(me.orgs.find((o) => o.id === firma).logoV);
   } finally { t.close(); }
 });
+
+test('Installierbare Web-App: Manifest, Dienst-Skript und Symbole', async () => {
+  const t = await boot();
+  try {
+    const m = await fetch(`${t.base}/manifest.webmanifest`);
+    assert.equal(m.status, 200); assert.equal((await m.json()).display, 'standalone');
+    assert.equal((await fetch(`${t.base}/sw.js`)).status, 200);
+    for (const n of [180, 192, 512]) { const r = await fetch(`${t.base}/static/icon-${n}.png`); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/png'); }
+    assert.match(await (await fetch(`${t.base}/`)).text(), /rel="manifest"/);
+  } finally { t.close(); }
+});

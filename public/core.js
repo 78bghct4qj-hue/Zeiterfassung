@@ -115,6 +115,28 @@
   const lastFirma = () => { try { return window.localStorage.getItem('ze_firma') || ''; } catch (e) { return ''; } };
   Z.rememberFirma = (o) => { try { if (o && o.kind === 'firma') window.localStorage.setItem('ze_firma', String(o.id)); } catch (e) { /* ignore */ } };
 
+  /* App installieren */
+  let installEvt = null;
+  const standalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; });
+  window.addEventListener('appinstalled', () => { installEvt = null; document.querySelectorAll('.install-btn').forEach((b) => b.remove()); });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  Z.installButton = function () {
+    if (standalone()) return null;
+    return h('button', { class: 'btn ghost small install-btn', type: 'button', onclick: async () => {
+      if (installEvt) { installEvt.prompt(); try { await installEvt.userChoice; } catch (e) { /* ignore */ } installEvt = null; return; }
+      const ua = navigator.userAgent || '';
+      const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+      const steps = ios
+        ? ['Unten (oder oben) auf das Teilen-Symbol tippen.', '„Zum Home-Bildschirm“ wählen.', 'Mit „Hinzufügen“ bestätigen.', 'Wichtig: in Safari öffnen, in anderen Apps geht es nicht.']
+        : ['Oben rechts das Browser-Menü (drei Punkte) öffnen.', '„App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen.', 'Bestätigen.'];
+      const dlg = h('dialog', { class: 'install-dlg' }, h('h2', {}, 'App installieren'),
+        h('ol', {}, steps.map((t) => h('li', {}, t))),
+        h('button', { class: 'btn', type: 'button', onclick: () => { dlg.close(); dlg.remove(); } }, 'Verstanden'));
+      document.body.appendChild(dlg); dlg.showModal();
+    } }, 'App installieren');
+  };
+
   Z.loginMsg = '';
   Z.showLogin = async function (msg) {
     Z.me = null;
@@ -138,6 +160,7 @@
       h('h1', {}, 'Zeiterfassung'),
       note ? h('div', { class: 'warnbox' }, note) : null,
       cfg.oidc ? h('a', { class: 'btn big', href: '/api/oidc/start', role: 'button' }, `Mit ${cfg.label} anmelden`) : null,
+      Z.installButton(),
       !cfg.passwordHere ? (cfg.oidc ? null : h('div', { class: 'warnbox' }, 'Mit Passwort kann man sich nur im Heimnetz anmelden.')) : !cfg.oidc ? form : cfg.password === 'all' ? h('details', {}, h('summary', {}, 'Mit Benutzername und Passwort'), form)
         : h('details', {}, h('summary', { class: 'small' }, 'Notfall-Anmeldung (nur Betreiber)'), form)));
     if (!cfg.oidc && cfg.passwordHere) login.focus();
@@ -193,7 +216,7 @@
         h('div', { class: 'brandrow' },
           o && o.kind === 'firma' && o.logoV ? Z.brandImg({ id: o.id, v: o.logoV }, 'hdr-logo') : null,
           h('div', { class: 'brand' }, h('small', {}, 'Zeiterfassung'), h('h1', {}, o ? o.name : me.person.name), o ? h('span', { class: 'sub small' }, me.person.name, o.kind === 'privat' ? ' · privat' : '') : null)),
-        h('div', { class: 'who' }, me.orgs.length || me.canPrivate ? sel : null,
+        h('div', { class: 'who' }, Z.installButton(), me.orgs.length || me.canPrivate ? sel : null,
           me.via === 'session' ? h('button', { class: 'btn link', onclick: Z.act(async () => { await Z.post('/api/logout'); Z.me = null; Z.showLogin(); }) }, 'Abmelden') : null)),
       tabs.length > 1 ? h('nav', { role: 'tablist' }, tabs.map(([k, label]) => h('button', { role: 'tab', 'aria-selected': k === Z.tab ? 'true' : 'false', onclick: () => { Z.tab = k; Z.render(); } }, label))) : null,
       body);

@@ -198,3 +198,7 @@ table.t .btn.link{color:var(--fg);font-size:inherit;padding:0;font-weight:500}
 .login-logo{display:block;max-width:220px;max-height:80px;margin:0 auto 4px;object-fit:contain}
 .brandrow{display:flex;align-items:center;gap:12px}
 .hdr-logo{height:40px;max-width:120px;object-fit:contain}
+
+.install-dlg{border:1px solid var(--line-2);border-radius:var(--r);background:var(--surface);color:inherit;max-width:min(92vw,380px);padding:18px}
+.install-dlg::backdrop{background:rgba(0,0,0,.45)}
+.install-dlg ol{padding-left:20px;display:grid;gap:6px;margin:8px 0 14px}
