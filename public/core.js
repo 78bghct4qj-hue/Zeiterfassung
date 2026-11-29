@@ -135,7 +135,7 @@
   let installEvt = null;
   Z.standalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; });
-  window.addEventListener('appinstalled', () => { installEvt = null; document.querySelectorAll('.install-btn').forEach((b) => b.remove()); });
+  window.addEventListener('appinstalled', () => { installEvt = null; document.querySelectorAll('.install-btn,.install-hint').forEach((b) => b.remove()); });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   Z.installButton = function (cls) {
     if (Z.standalone()) return null;
@@ -148,6 +148,17 @@
         : ['Das Browser-Menü (drei Punkte) öffnen.', '„App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen.', 'Bestätigen.'];
       Z.dialog('App installieren', (close) => [h('ol', { class: 'steps' }, steps.map((t) => h('li', {}, t))), h('button', { class: 'btn', type: 'button', onclick: close }, 'Verstanden')]);
     } }, 'App installieren');
+  };
+
+  /** Hinweis oben auf dem Handy, solange die App nicht installiert ist. Lässt sich ausblenden. */
+  Z.installHint = function () {
+    const mobile = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    if (!mobile || Z.standalone() || LS.get('ze_install_hidden')) return null;
+    const box = h('div', { class: 'note row spread install-hint' },
+      h('span', { class: 'small' }, 'Als App auf den Startbildschirm legen?'),
+      h('span', { class: 'row' }, Z.installButton('btn small'),
+        h('button', { class: 'btn link', type: 'button', onclick: () => { LS.set('ze_install_hidden', '1'); box.remove(); } }, 'Nein danke')));
+    return box;
   };
 
   /* ---------- Anmeldung ---------- */
@@ -179,7 +190,7 @@
       note ? h('div', { class: 'warnbox' }, note) : null,
       cfg.oidc ? h('a', { class: 'btn big', href: '/api/oidc/start', role: 'button' }, `Mit ${cfg.label} anmelden`) : null,
       pwPart,
-      Z.installButton('btn link')));
+      Z.installButton('btn ghost')));
     if (!cfg.oidc && cfg.passwordHere) login.focus();
   };
 
@@ -241,7 +252,8 @@
     if (!o && tab !== 'einstellungen') return;
     const view = Z.views[tab];
     const notice = !o ? h('div', { class: 'note' }, 'Für dich ist noch keine Firma freigeschaltet. Bitte melde dich bei der Betriebsleitung – oder lege unter „Mein Konto“ eine private Zeiterfassung an.') : null;
-    Promise.resolve(view(body, sub)).then(() => { if (notice) body.prepend(notice); })
+    const hint = tab === 'zeit' || !o ? Z.installHint() : null;
+    Promise.resolve(view(body, sub)).then(() => { if (notice) body.prepend(notice); if (hint) body.prepend(hint); })
       .catch((e) => Z.mount(body, h('div', { class: 'badbox' }, e.message)));
   };
 
