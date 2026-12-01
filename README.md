@@ -13,6 +13,24 @@ unveränderliches Änderungsprotokoll · Aufbewahrung ≥ 24 Monate (MiLoG).
 > und Ideen sind ausdrücklich willkommen, siehe [Mitmachen](#mitmachen).
 > Der Autor ist kein Steuer- oder Rechtsberater: Das PDF ist ein Arbeitszeitnachweis, prüfe selbst, ob es für deine Pflichten (z. B. MiLoG) genügt.
 
+<p align="center">
+  <img src="docs/screenshots/zeit.png" width="19%" alt="Zeit: stempeln und Monatsliste">
+  <img src="docs/screenshots/markt-mitarbeiter.png" width="19%" alt="Markt: Mitarbeiter sagen zu">
+  <img src="docs/screenshots/markt-planer.png" width="19%" alt="Markt-Planer: Einteilung">
+  <img src="docs/screenshots/monat.png" width="19%" alt="Monatsübersicht für die Verwaltung">
+  <img src="docs/screenshots/einstellungen.png" width="19%" alt="Einstellungen">
+</p>
+
+*Alle Bilder zeigen erfundene Beispieldaten. Das Monats-PDF sieht so aus:*
+
+<p align="center"><img src="docs/screenshots/arbeitszeitnachweis.png" width="55%" alt="Arbeitszeitnachweis als PDF"></p>
+
+**In English:** A self-hosted time-tracking web app for small businesses in Germany (minimum-wage / MiLoG record keeping).
+Employees clock in on their phone, the app deducts breaks automatically, and creates one PDF time sheet per person and month,
+optionally e-mailed to the payroll accountant. It includes a small shift planner for market days, multiple companies,
+OIDC sign-in (Pocket ID) and an audit log. It runs on Node.js 22.13+ with SQLite and has **no runtime dependencies**.
+The user interface is currently German only; translations are welcome. Quick start: see below (Docker, one command).
+
 ## Schnellstart (Docker)
 
 ```bash
