@@ -1,0 +1,31 @@
+name: Fehler melden
+description: Etwas funktioniert nicht wie erwartet
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke fürs Testen! **Bitte keine echten Namen, Zeiten, Passwörter, Tokens oder Mail-Adressen** in Text, Screenshots oder Logs. Sicherheitslücken bitte nicht hier melden, sondern über *Security → Report a vulnerability*.
+  - type: textarea
+    id: was
+    attributes:
+      label: Was ist passiert?
+      description: Was hast du gemacht, was hast du erwartet, was ist stattdessen passiert?
+    validations:
+      required: true
+  - type: textarea
+    id: schritte
+    attributes:
+      label: Schritte zum Nachstellen
+      placeholder: "1. Einstellungen öffnen\n2. …"
+  - type: input
+    id: version
+    attributes:
+      label: Version / Commit
+      placeholder: "v1.0.0 oder Ausgabe von git rev-parse --short HEAD"
+  - type: input
+    id: umgebung
+    attributes:
+      label: Umgebung
+      description: Gerät und Browser, Docker oder direkt mit Node, Reverse Proxy
+      placeholder: "iPhone, Safari · Docker · Nginx Proxy Manager"

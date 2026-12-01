@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Sicherheitslücke melden
+    url: https://github.com/78bghct4qj-hue/zeiterfassung/security/advisories/new
+    about: Bitte nicht öffentlich als Issue, sondern vertraulich hier melden.

@@ -1,0 +1,29 @@
+name: Wunsch oder Idee
+description: Eine Funktion, die dir fehlt oder besser sein könnte
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Was möchtest du erreichen?
+      description: Beschreibe die Situation in deinem Betrieb, nicht nur die gewünschte Funktion.
+    validations:
+      required: true
+  - type: textarea
+    id: idee
+    attributes:
+      label: Wie könnte es aussehen?
+  - type: dropdown
+    id: betrieb
+    attributes:
+      label: Für welchen Betrieb?
+      options:
+        - Landwirtschaft / Hof
+        - Gastronomie / Handel
+        - Handwerk
+        - Verein / Sonstiges
+  - type: input
+    id: groesse
+    attributes:
+      label: Teamgröße
+      placeholder: "z. B. 15 Minijobber"
