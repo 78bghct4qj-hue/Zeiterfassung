@@ -7,11 +7,11 @@ const { DatabaseSync } = require('node:sqlite');
 const fs = require('node:fs');
 const { db, tx, setOrgSetting } = require('./lib/db');
 
-const src = process.argv[2]; const orgName = process.argv[3] || 'Biohof Mayer';
+const src = process.argv[2]; const orgName = process.argv[3] || 'Meine Firma';
 if (!src || !fs.existsSync(src)) { console.error('Aufruf: node migrate-planner.js /pfad/zu/planer.db ["Firmenname"]'); process.exit(1); }
 const old = new DatabaseSync(src, { readOnly: true });
 const org = db.prepare("SELECT * FROM orgs WHERE kind='firma' AND name=?").get(orgName);
-if (!org) { console.error(`Firma "${orgName}" gibt es nicht. Bitte zuerst starten (legt "Biohof Mayer" an) oder den Namen angeben.`); process.exit(1); }
+if (!org) { console.error(`Firma "${orgName}" gibt es nicht. Bitte zuerst starten (legt die erste Firma an) oder den Namen angeben.`); process.exit(1); }
 
 const oldSet = Object.fromEntries(old.prepare('SELECT key,value FROM settings').all().map((r) => [r.key, r.value]));
 const res = { personen: 0, neu: 0, zusagen: 0, plan: 0, bedarf: 0 };

@@ -32,7 +32,7 @@ function bootstrap() {
     console.log(`Betreiberkonto angelegt (Benutzername: ${login}).`);
   }
   if (!db.prepare("SELECT 1 FROM orgs WHERE kind='firma'").get()) {
-    const firm = U.cleanText(process.env.FIRST_ORG_NAME || 'Biohof Mayer', 80);
+    const firm = U.cleanText(process.env.FIRST_ORG_NAME || 'Meine Firma', 80);
     const oid = Number(db.prepare("INSERT INTO orgs(name,kind) VALUES(?,'firma')").run(firm).lastInsertRowid);
     setOrgSetting(oid, 'letterhead_name', firm); setOrgSetting(oid, 'planner_enabled', '1');
     seedDefaultRules(oid);

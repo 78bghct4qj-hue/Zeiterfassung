@@ -1,29 +1,33 @@
-# Zeiterfassung Biohof Mayer
+# Zeiterfassung
 
-Selbst gehostete Zeiterfassung ohne externe Abhängigkeiten (Node ≥ 22.13, SQLite).
+Selbst gehostete Zeiterfassung für kleine Betriebe ohne externe Abhängigkeiten (Node ≥ 22.13, SQLite, kein npm-Paket nötig).
+Entstanden auf einem Bio-Bauernhof als Ersatz für Kimai/timeCard, gebaut für Minijobber und kleine Teams in Deutschland.
 
 **Funktionen:** Stempeln live und Nachtragen · automatische und individuelle Pausen · mehrere Firmen mit Umschalter ·
-privater Bereich (nur der Inhaber, nur mit Passwort) · ein PDF pro Mitarbeiter und Monat, automatisch per Mail an die
-Lohnbuchhaltung · Wochenmarkt-Planer integriert (Plan → Arbeitszeit) · nur lesende Kimai-Anbindung · SMTP-Anmeldung in der App ·
+privater Bereich (nur der Inhaber) · ein PDF pro Mitarbeiter und Monat, per Mail an die Lohnbuchhaltung (auf Wunsch automatisch) ·
+Wochenmarkt-/Einsatzplaner integriert (Plan → Arbeitszeit) · nur lesende Kimai-Anbindung · SMTP-Anmeldung in der App ·
+Anmeldung über Pocket ID (OIDC) oder Passwort · installierbar als App (PWA) ·
 unveränderliches Änderungsprotokoll · Aufbewahrung ≥ 24 Monate (MiLoG).
 
-## Installation (bmlabubuprox, Docker)
+> **Stand:** Frühe Version, im Einsatz auf einem einzelnen Hof. Die Oberfläche ist auf Deutsch. Rückmeldungen, Fehlerberichte
+> und Ideen sind ausdrücklich willkommen, siehe [Mitmachen](#mitmachen).
+> Der Autor ist kein Steuer- oder Rechtsberater: Das PDF ist ein Arbeitszeitnachweis, prüfe selbst, ob es für deine Pflichten (z. B. MiLoG) genügt.
+
+## Schnellstart (Docker)
 
 ```bash
-cd /opt/zeiterfassung            # Ordner dieses Pakets
-cp .env.example .env && nano .env   # ADMIN_PASSWORD setzen (mind. 10 Zeichen)
+git clone <dieses Repository> zeiterfassung && cd zeiterfassung
+cp .env.example .env && nano .env      # ADMIN_PASSWORD setzen (mind. 10 Zeichen), Namen anpassen
 docker compose up -d --build
 ```
 
-Die App lauscht auf Port **36700** (36500 = Planer, 36600 = Bestellscanner bleiben unberührt).
+Die App lauscht auf Port **36700** (in `docker-compose.yml` änderbar). Erster Start: mit `ADMIN_LOGIN` / `ADMIN_PASSWORD` anmelden;
+die erste Firma (`FIRST_ORG_NAME`) wird mit Planer und Pausenregeln (> 6 h: 30 Min, > 9 h: 45 Min) angelegt.
 
-**Adresse `zeiterfassung.biohofmayer.cloud`:** Dort läuft derzeit Kimai. Entweder Kimai auf einen anderen Namen legen
-(z. B. `kimai.biohofmayer.cloud`) oder für die neue App einen anderen Namen nehmen. Danach in Nginx Proxy Manager:
-Proxy Host → Ziel `http://<IP von bmlabubuprox>:36700`, SSL über Cloudflare/Let's Encrypt, „Websockets“ nicht nötig.
-`TRUST_PROXY=1` ist in der Compose-Datei bereits gesetzt.
+Ohne Docker: `ADMIN_PASSWORD=… DATA_DIR=./data node server.js`
 
-Erster Start: Anmelden mit `ADMIN_LOGIN` / `ADMIN_PASSWORD`. Die Firma „Biohof Mayer“ ist mit Planer und Pausenregeln
-(> 6 h: 30 Min, > 9 h: 45 Min) angelegt.
+**Hinter einem Reverse Proxy** (Nginx Proxy Manager, Caddy, Cloudflare Tunnel …): auf `http://<server>:36700` zeigen, HTTPS am Proxy.
+`TRUST_PROXY=1` ist in der Compose-Datei bereits gesetzt. Betreibe die App nicht ohne HTTPS im Internet.
 
 ## Bedienung
 
@@ -62,7 +66,7 @@ alte Links führen zur Anmeldeseite.
 
 ```bash
 docker compose cp /pfad/alter/planer.db zeiterfassung:/tmp/planer.db
-docker compose exec zeiterfassung node migrate-planner.js /tmp/planer.db "Biohof Mayer"
+docker compose exec zeiterfassung node migrate-planner.js /tmp/planer.db "Name deiner Firma"
 docker compose restart zeiterfassung
 ```
 Personen, Zusagen, Einteilungen und Einstellungen werden übernommen. Die Helfer melden sich danach mit Pocket ID an.
@@ -79,9 +83,9 @@ Uhrzeit die angezeigte Ortszeit ist. Die App ignoriert dann die Zonenangabe und 
 
 ## Betrieb
 
-* **Sicherung:** Ordner `data/` (enthält `zeit.db` und `app.key`) regelmäßig sichern, z. B. mit dem bestehenden TrueNAS-Backup.
+* **Sicherung:** Ordner `data/` (enthält `zeit.db` und `app.key`) regelmäßig sichern, z. B. per Backup-Job auf einen anderen Rechner.
   Ohne `app.key` sind gespeicherte Mail-/Kimai-Passwörter nicht mehr lesbar (neu eingeben genügt).
-* **Passwort vergessen:** `docker compose exec zeiterfassung node reset-password.js lorenz 'NeuesPasswort123'`
+* **Passwort vergessen:** `docker compose exec zeiterfassung node reset-password.js admin 'NeuesPasswort123'`
 * **Tests:** `npm test` (benötigt `openssl` für den TLS-Test)
 * **Zeitzone:** `TIMEZONE=Europe/Berlin`; Zeiten werden intern als UTC gespeichert.
 
@@ -98,7 +102,20 @@ Uhrzeit die angezeigte Ortszeit ist. Die App ignoriert dann die Zonenangabe und 
 ## Passwort-Anmeldung nur im Heimnetz
 
 Einstellungen → Anmeldung (Pocket ID) → „Passwort-Anmeldung nur im Heimnetz“. Als Heimnetz gilt jede Anfrage mit privater Absenderadresse (10.x, 172.16–31.x, 192.168.x),
-die **nicht** über Cloudflare kommt. Über `time.biohofmayer.cloud` (Tunnel) ist die Passwort-Anmeldung dann gesperrt, auch wenn man zu Hause sitzt.
-Für den Zugriff aus dem Heimnetz braucht es eine interne Adresse ohne Cloudflare, z. B. `http://10.10.132.100:36700` oder einen eigenen Host im Nginx Proxy Manager,
+die **nicht** über Cloudflare kommt. Über die öffentliche Adresse (z. B. Cloudflare Tunnel) ist die Passwort-Anmeldung dann gesperrt, auch wenn man zu Hause sitzt.
+Für den Zugriff aus dem Heimnetz braucht es eine interne Adresse ohne Cloudflare, z. B. `http://192.168.1.10:36700` oder einen eigenen Host im Reverse Proxy,
 der nur per lokalem DNS erreichbar ist. Das Einschalten wird nur akzeptiert, wenn man selbst gerade im Heimnetz verbunden ist.
 Bereits angemeldete Sitzungen bleiben gültig. Notfall: `node reset-password.js` auf dem Server funktioniert unabhängig davon.
+
+## Mitmachen
+
+* **Fehler und Wünsche:** als Issue anlegen (bitte ohne echte Personen-, Zeit- oder Zugangsdaten in Screenshots/Logs).
+* **Sicherheitslücken:** bitte nicht öffentlich melden, sondern über „Report a vulnerability“ unter *Security* im Repository.
+* **Besonders interessant für Rückmeldungen:** Abwesenheit/Urlaub, weitere Länder- und Pausenregeln, englische Oberfläche,
+  Zuschläge, Stempeln per NFC/Terminal.
+* Pull Requests sind willkommen; bitte vorher `npm test` laufen lassen. Das Projekt bleibt bewusst ohne Laufzeit-Abhängigkeiten.
+
+## Lizenz
+
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). Wer die Software ändert und als Dienst im Netz anbietet,
+muss den geänderten Quelltext ebenfalls unter der AGPL bereitstellen.

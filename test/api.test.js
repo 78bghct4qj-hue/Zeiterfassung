@@ -23,7 +23,7 @@ test('Anmeldung: falsches Passwort, Sperre, Sitzung', async () => {
   const me = await S.call('GET', '/api/me', undefined, admin);
   assert.equal(me.status, 200);
   assert.equal(me.data.person.name, 'Lorenz Test'); assert.equal(me.data.person.isSuper, true);
-  assert.equal(me.data.orgs[0].name, 'Biohof Mayer'); assert.equal(me.data.orgs[0].planner, true);
+  assert.equal(me.data.orgs[0].name, 'Meine Firma'); assert.equal(me.data.orgs[0].planner, true);
   assert.equal((await S.call('GET', '/api/me')).status, 401);
   // CSRF: ohne Kopfzeile abgelehnt
   const r = await fetch(S.base + '/api/logout', { method: 'POST' });
@@ -251,7 +251,8 @@ test('Protokoll ist unveränderlich', async () => {
 });
 
 test('Kimai: Verbindung, Zuordnung, Abgleich, Schreibschutz, Löschabgleich', async () => {
-  const ym = U().today().slice(0, 7);
+  // Vormonat nehmen: Buchungen am 2.–4. des laufenden Monats lägen zu Monatsbeginn in der Zukunft
+  const t0 = U().today(); const ym = new Date(Date.UTC(+t0.slice(0, 4), +t0.slice(5, 7) - 2, 1)).toISOString().slice(0, 7);
   const state = {
     users: [{ id: 11, username: 'anna.b', alias: 'Anna Beispiel', enabled: true }, { id: 12, username: 'fremd', alias: 'Fremd Person', enabled: true }],
     timesheets: [

@@ -1,7 +1,7 @@
 'use strict';
 /* Passwort eines Logins zurücksetzen (falls das Betreiberpasswort vergessen wurde).
  * Aufruf:  node reset-password.js <benutzername> <neues-passwort>      (mind. 10 Zeichen)
- * Im Docker-Container:  docker compose exec zeiterfassung node reset-password.js lorenz 'NeuesPasswort123' */
+ * Im Docker-Container:  docker compose exec zeiterfassung node reset-password.js admin 'NeuesPasswort123' */
 const { db } = require('./lib/db');
 const A = require('./lib/auth');
 const [login, pw] = process.argv.slice(2);
