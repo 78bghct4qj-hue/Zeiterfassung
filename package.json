@@ -1,6 +1,6 @@
 {
   "name": "zeiterfassung",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Selbst gehostete Zeiterfassung für kleine Betriebe, ohne Abhängigkeiten",
   "license": "AGPL-3.0-only",

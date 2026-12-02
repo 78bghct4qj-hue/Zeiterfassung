@@ -25,7 +25,7 @@
         items.map((s) => h('a', { class: 'navrow', href: `#einstellungen/${s.key}` },
           h('span', {}, h('b', {}, s.label), s.hint ? h('span', { class: 'sub small' }, typeof s.hint === 'function' ? s.hint(org) : s.hint) : null),
           h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'))));
-    }));
+    }), h('p', { class: 'field-note center' }, h('a', { href: 'https://github.com/78bghct4qj-hue/Zeiterfassung/blob/main/CHANGELOG.md', target: '_blank', rel: 'noopener' }, `Zeiterfassung ${Z.me.version || ''}`), ' · Open Source (AGPL-3.0)'));
   };
 
   /* ---------- Hilfen für die Firmen-Einstellungen ---------- */

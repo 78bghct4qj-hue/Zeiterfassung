@@ -22,7 +22,7 @@ body:
     id: version
     attributes:
       label: Version / Commit
-      placeholder: "v1.0.0 oder Ausgabe von git rev-parse --short HEAD"
+      placeholder: "steht unten in den Einstellungen, z. B. 1.1.0"
   - type: input
     id: umgebung
     attributes:
