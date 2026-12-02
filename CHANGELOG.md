@@ -2,6 +2,13 @@
 
 Alle wichtigen Änderungen an der Zeiterfassung. Versionen folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.2.1] – 2026-12-02
+
+### Behoben
+- **Namen im Arbeitszeitnachweis (PDF):** Buchstaben außerhalb des westeuropäischen Zeichensatzes (z. B. ș, ć, ł, ă, ễ)
+  erschienen als „?“. Sie werden jetzt in den nächsten lateinischen Buchstaben umgeschrieben (ș → s, ł → l);
+  unsichtbare Zeichen und Emojis fallen weg. ä, ö, ü, ß, é, š, ž usw. bleiben unverändert.
+
 ## [1.2.0] – 2026-12-02
 
 ### Neu
@@ -81,6 +88,7 @@ Erste öffentliche Version.
 - Unveränderliches Änderungsprotokoll, Aufbewahrung ≥ 24 Monate (MiLoG)
 - Lizenz AGPL-3.0
 
+[1.2.1]: https://github.com/78bghct4qj-hue/Zeiterfassung/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/78bghct4qj-hue/Zeiterfassung/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/78bghct4qj-hue/Zeiterfassung/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/78bghct4qj-hue/Zeiterfassung/releases/tag/v1.0.0

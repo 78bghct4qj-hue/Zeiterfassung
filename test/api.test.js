@@ -469,3 +469,14 @@ test('Betreiber: Benutzername und Passwort für Personen', async () => {
   const l2 = await S.call('POST', '/api/login', { login: 'ben', password: 'neues-passwort-100' });
   assert.equal((await S.call('PATCH', `/api/super/persons/${st.ben}`, { login: 'x' }, { cookie: l2.cookie })).status, 403);
 });
+
+test('PDF: Namen mit Sonderzeichen werden umgeschrieben statt „?“', () => {
+  const { toWinAnsi } = require('../lib/pdf');
+  const s = (x) => toWinAnsi(x).toString('latin1');
+  assert.equal(s('Rebecca Gulaș'), 'Rebecca Gulas');
+  assert.equal(s('Łukasz Wójcik'), 'Lukasz Wójcik');
+  assert.equal(s('Nguyễn'), 'Nguyen');
+  assert.equal(s('Gula​'), 'Gula');
+  assert.equal(s('Zoë Müller'), 'Zoë Müller');
+  assert.equal(toWinAnsi('Š')[0], 0x8A);
+});
