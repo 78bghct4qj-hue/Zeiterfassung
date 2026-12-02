@@ -207,30 +207,74 @@ test('Privater Bereich: nur der Eigentümer mit Passwort-Anmeldung', async () =>
   assert.ok(!(await S.call('GET', '/api/me', undefined, admin)).data.orgs.some((o) => o.id === ap.data.id));
 });
 
-test('Planer: Zusage, Plan, Übernahme in die Zeiterfassung', async () => {
-  const days = (await S.call('GET', `/api/o/${st.org}/planner/me`, undefined, st.benTok)).data.days;
-  assert.ok(days.length > 0);
-  assert.equal((await S.call('PUT', `/api/o/${st.org}/planner/me/availability`, { date: days[0], ok: true }, st.benTok)).status, 200);
-  assert.equal((await S.call('PUT', `/api/o/${st.org}/planner/me/availability`, { date: day(-1), ok: true }, st.benTok)).status, 400);
-  const g = await S.call('POST', `/api/o/${st.org}/planner/generate`, {}, admin);
-  assert.ok(g.data.plan[days[0]].includes(st.ben));
-  // vergangenen Markttag einplanen und per Knopfdruck übernehmen
+test('Dienstplan: Bereich, wiederkehrende Schicht, Zusage, Plan, Übernahme', async () => {
+  const o = `/api/o/${st.org}`;
+  const ar = await S.call('POST', `${o}/admin/areas`, { name: 'Markt' }, admin);
+  assert.equal(ar.status, 200, JSON.stringify(ar.data));
+  const markt = ar.data.areas.find((a) => a.name === 'Markt'); st.markt = markt.id;
+  assert.ok(ar.data.me.orgs[0].areas.some((a) => a.id === markt.id));
+  const wd = new Date(day(2) + 'T12:00:00Z').getUTCDay();
+  const up = await S.call('PATCH', `${o}/admin/areas/${markt.id}`, { earlyMin: 60, templates: [{ weekday: wd, start: '06:30', end: '14:00', need: 2 }] }, admin);
+  assert.equal(up.status, 200, JSON.stringify(up.data)); assert.equal(up.data.templates.length, 1);
+  // Gleiche Vorlage erneut speichern erzeugt keine doppelten Schichten
+  await S.call('PATCH', `${o}/admin/areas/${markt.id}`, { templates: [{ weekday: wd, start: '06:30', end: '14:00', need: 2 }] }, admin);
+  const me = (await S.call('GET', `${o}/planner/me`, undefined, st.benTok)).data;
+  const fut = me.shifts.filter((s) => s.date === day(2));
+  assert.equal(fut.length, 1); assert.equal(fut[0].area, 'Markt');
+  assert.equal((await S.call('PUT', `${o}/planner/me/availability`, { shiftId: fut[0].id, ok: true }, st.benTok)).status, 200);
+  assert.equal((await S.call('PUT', `${o}/planner/me/availability`, { shiftId: 99999, ok: true }, st.benTok)).status, 404);
+  const g = await S.call('POST', `${o}/planner/generate`, {}, admin);
+  assert.ok(g.data.plan[fut[0].id].includes(st.ben));
+  assert.equal((await S.call('GET', `${o}/planner/me`, undefined, st.benTok)).data.shifts.find((s) => s.id === fut[0].id).assigned, true);
+  // Nachträglich angelegte Schicht vor fünf Tagen, Ben und Anna eingeteilt
   const past = day(-5);
-  await S.call('PUT', `/api/o/${st.org}/planner/plan`, { date: past, personIds: [st.ben, st.anna] }, admin);
-  const state = await S.call('GET', `/api/o/${st.org}/time/state?month=${past.slice(0, 7)}`, undefined, st.benTok);
-  assert.ok(state.data.pendingPlan.some((p) => p.date === past));
-  const fp = await S.call('POST', `/api/o/${st.org}/time/from-plan`, { date: past }, st.benTok);
-  assert.equal(fp.status, 200, JSON.stringify(fp.data)); assert.equal(fp.data.entry.source, 'plan'); assert.equal(fp.data.entry.start, '06:30'); assert.equal(fp.data.entry.end, '14:00');
-  assert.equal((await S.call('POST', `/api/o/${st.org}/time/from-plan`, { date: past }, st.benTok)).status, 400);
-  // Admin befüllt den Tag für alle anderen
-  const bulk = await S.call('POST', `/api/o/${st.org}/admin/day-from-plan`, { date: past }, admin);
-  assert.equal(bulk.data.created, 1); assert.equal(bulk.data.skipped, 1);
-  // Nicht eingeplante Person kann nicht übernehmen
-  assert.equal((await S.call('POST', `/api/o/${st.org}/time/from-plan`, { date: day(-6) }, st.benTok)).status, 400);
+  const ns = await S.call('POST', `${o}/planner/shifts`, { areaId: markt.id, date: past, start: '06:30', end: '14:00' }, admin);
+  assert.equal(ns.status, 200, JSON.stringify(ns.data));
+  const shiftId = ns.data.created; assert.ok(shiftId);
+  assert.equal((await S.call('PUT', `${o}/planner/shifts/${shiftId}/assign`, { personIds: [st.ben, st.anna] }, admin)).status, 200);
+  const state = await S.call('GET', `${o}/time/state?month=${past.slice(0, 7)}`, undefined, st.benTok);
+  assert.ok(state.data.pendingPlan.some((p) => p.shiftId === shiftId), JSON.stringify(state.data.pendingPlan));
+  const fp = await S.call('POST', `${o}/time/from-plan`, { shiftId }, st.benTok);
+  assert.equal(fp.status, 200, JSON.stringify(fp.data)); assert.equal(fp.data.entry.source, 'plan');
+  assert.equal(fp.data.entry.start, '06:30'); assert.equal(fp.data.entry.end, '14:00'); assert.equal(fp.data.entry.areaId, markt.id);
+  assert.equal((await S.call('POST', `${o}/time/from-plan`, { shiftId }, st.benTok)).status, 400);
+  // Verwaltung bucht die Schicht für alle übrigen
+  const bulk = await S.call('POST', `${o}/planner/shifts/${shiftId}/book`, {}, admin);
+  assert.equal(bulk.data.created, 1); assert.equal(bulk.data.problems.length, 1);
+  // Bereich mit Buchungen lässt sich nicht löschen, nur ausschalten
+  assert.equal((await S.call('DELETE', `${o}/admin/areas/${markt.id}`, undefined, admin)).status, 409);
+  // Live stempeln mit Bereich
+  const live = await S.call('POST', `${o}/time/start`, { areaId: markt.id }, st.benTok);
+  assert.equal(live.status, 200); assert.equal(live.data.entry.areaId, markt.id);
+  await S.call('DELETE', `${o}/time/entries/${live.data.entry.id}`, undefined, st.benTok);
+  assert.equal((await S.call('POST', `${o}/time/start`, { areaId: 424242 }, st.benTok)).status, 400);
+});
+
+test('Stundenlohn und Minijob-Grenze', async () => {
+  const o = `/api/o/${st.org}`;
+  assert.equal((await S.call('PATCH', `${o}/admin/members/${st.ben}`, { wage: 'abc' }, admin)).status, 400);
+  const r = await S.call('PATCH', `${o}/admin/members/${st.ben}`, { wage: '15,00', wageFrom: '2020-01' }, admin);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const ben = r.data.people.find((p) => p.id === st.ben);
+  assert.equal(ben.wages[0].cents, 1500); assert.ok(ben.earn); assert.equal(ben.minijob, true);
+  const tm = await S.call('GET', `${o}/admin/members`, undefined, admin);
+  assert.equal(tm.data.limit, require('../lib/earn').limitCents(Number(day(0).slice(0, 4))));
+  // 2026: Mindestlohn 13,90 € → Grenze 603 €
+  assert.equal(require('../lib/earn').limitCents(2026), 60300); assert.equal(require('../lib/earn').limitCents(2027), 63300);
+  // Mitarbeiter sieht seinen eigenen Stand, aber keine fremden Löhne
+  const own = await S.call('GET', `${o}/time/state?month=${day(-5).slice(0, 7)}`, undefined, st.benTok);
+  assert.ok(own.data.earn && own.data.earn.cents > 0, JSON.stringify(own.data.earn));
+  assert.equal((await S.call('GET', `${o}/admin/members`, undefined, st.benTok)).status, 403);
+  const ov = await S.call('GET', `${o}/admin/overview?month=${day(-5).slice(0, 7)}`, undefined, admin);
+  assert.ok(ov.data.people.find((p) => p.id === st.ben).earn);
+  // Stundenlohn unter Mindestlohn wird gemeldet
+  const low = await S.call('PATCH', `${o}/admin/members/${st.ben}`, { wage: '9' }, admin);
+  assert.equal(low.data.people.find((p) => p.id === st.ben).earn.belowMin, true);
+  assert.equal((await S.call('PATCH', `${o}/admin/members/${st.ben}`, { wage: null }, admin)).data.people.find((p) => p.id === st.ben).earn, null);
 });
 
 test('Pausenregeln pro Person, Neuberechnung, Mitarbeiter mit Buchungen nicht löschbar', async () => {
-  const ym = day(-1).slice(0, 7);
+  const ym = day(-2).slice(0, 7); // Monat der 08:00–12:00-Buchung von Anna
   const rules = [{ personId: null, thresholdMin: 360, breakMin: 30 }, { personId: null, thresholdMin: 540, breakMin: 45 }, { personId: st.anna, thresholdMin: 200, breakMin: 15 }, { personId: st.anna, thresholdMin: 360, breakMin: 30 }];
   const r = await S.call('PUT', `/api/o/${st.org}/admin/settings`, { breakRules: rules }, admin);
   assert.equal(r.status, 200, JSON.stringify(r.data));

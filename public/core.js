@@ -24,7 +24,7 @@
   };
   const h = Z.h;
   Z.clear = (el) => { el.replaceChildren(); return el; };
-  Z.mount = (el, ...kids) => { el.replaceChildren(...kids.flat().filter(Boolean)); return el; };
+  Z.mount = (el, ...kids) => { el.replaceChildren(...kids.flat(Infinity).filter(Boolean)); return el; };
 
   let toastTimer;
   Z.toast = (msg, bad) => {
@@ -60,6 +60,11 @@
   const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
   Z.monthName = (ym) => `${MONTHS[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
   Z.addMonth = (ym, n) => { const d = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + n, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
+  Z.euro0 = (c) => (c == null ? '–' : Math.round(c / 100).toLocaleString('de-DE') + ' €');
+  Z.euro = (c) => (c == null ? '–' : (c / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €');
+  /** Ampel zur Minijob-Grenze als kleines Etikett. */
+  Z.earnPill = (e) => (e && e.level !== 'none' && e.level !== 'ok' ? h('span', { class: 'pill inline ' + (e.level === 'over' ? 'bad' : 'warn'), title: e.text }, e.level === 'over' ? 'über Grenze' : 'knapp') : null);
+  Z.areaName = (id) => { const a = (Z.org() && Z.org().areas || []).find((x) => x.id === id); return a ? a.name : ''; };
   Z.stamp = (iso) => { if (!iso) return ''; const d = new Date(iso); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
   Z.nowHM = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
   Z.monthNav = (onChange) => h('div', { class: 'monthnav' },
@@ -200,12 +205,12 @@
   Z.tabs = function () {
     const o = Z.org(); const t = [];
     if (o && o.member) t.push(['zeit', 'Zeit']);
-    if (o && o.kind === 'firma' && o.planner) t.push(['markt', 'Markt']);
+    if (o && o.kind === 'firma' && o.planner) t.push(['plan', 'Plan']);
     if (o && o.kind === 'firma' && o.role === 'admin') t.push(['monat', 'Monat'], ['team', 'Team']);
     t.push(['einstellungen', 'Einstellungen']);
     return t;
   };
-  const route = () => { const [tab, sub] = location.hash.replace(/^#/, '').split('/'); return { tab: tab || '', sub: sub || '' }; };
+  const route = () => { let [tab, sub] = location.hash.replace(/^#/, '').split('/'); if (tab === 'markt') tab = 'plan'; return { tab: tab || '', sub: sub || '' }; };
   Z.go = function (tab, sub) {
     const want = '#' + tab + (sub ? '/' + sub : '');
     if (location.hash === want) Z.render(); else location.hash = want;

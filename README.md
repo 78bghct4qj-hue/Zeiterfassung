@@ -5,7 +5,8 @@ Entstanden auf einem Bio-Bauernhof als Ersatz für Kimai/timeCard, gebaut für M
 
 **Funktionen:** Stempeln live und Nachtragen · automatische und individuelle Pausen · mehrere Firmen mit Umschalter ·
 privater Bereich (nur der Inhaber) · ein PDF pro Mitarbeiter und Monat, per Mail an die Lohnbuchhaltung (auf Wunsch automatisch) ·
-Wochenmarkt-/Einsatzplaner integriert (Plan → Arbeitszeit) · nur lesende Kimai-Anbindung · SMTP-Anmeldung in der App ·
+Bereiche (z. B. Hofladen, Markt) · Dienstplan mit wiederkehrenden Schichten, Zusagen und fairer Einteilung (Plan → Arbeitszeit) ·
+Stundenlohn und Warnung vor der Minijob-Verdienstgrenze (auch schon beim Einteilen) · nur lesende Kimai-Anbindung · SMTP-Anmeldung in der App ·
 Anmeldung über Pocket ID (OIDC) oder Passwort · installierbar als App (PWA) ·
 unveränderliches Änderungsprotokoll · Aufbewahrung ≥ 24 Monate (MiLoG).
 
@@ -49,7 +50,7 @@ Ohne Docker: `ADMIN_PASSWORD=… DATA_DIR=./data node server.js`
 
 ## Bedienung
 
-Eine Ebene Reiter, am Handy unten: **Zeit** (stempeln, Monatsliste, nachtragen) · **Markt** (wenn der Planer an ist) ·
+Eine Ebene Reiter, am Handy unten: **Zeit** (stempeln, Monatsliste, nachtragen) · **Plan** (wenn der Dienstplan an ist) ·
 **Monat** und **Team** (nur Admins) · **Einstellungen** (Mein Konto, Firmen-Einstellungen, für den Betreiber zusätzlich
 Firmen, Personen, Anmeldung, Mailkonten, Kimai). Jeder Einstellungsbereich hat seinen eigenen Speichern-Knopf.
 
@@ -63,9 +64,15 @@ alte Links führen zur Anmeldeseite.
 2. **Einstellungen → Versand an die Lohnbuchhaltung:** Empfänger, Mailkonto, Versandart, Versandtag, „automatisch senden“.
 3. **Team:** Mitarbeiter mit dem Namen anlegen, wie er in Pocket ID steht. Beim ersten Pocket-ID-Login wird die Person
    darüber zugeordnet. „Mich selbst als Mitarbeiter eintragen“, wenn du auch selbst stempelst.
-4. **Markt:** unter Einstellungen → Markt-Planer einschalten, Markttage wählen. Mitarbeiter sagen unter „Markt“ zu,
-   Admins erstellen den Plan, kopieren ihn für WhatsApp und buchen ihn nach dem Markt als Arbeitszeit.
-5. **Privat:** Einstellungen → Private Zeiterfassung. Nur für den Inhaber sichtbar.
+4. **Bereiche und Schichten:** unter Einstellungen Bereiche anlegen (z. B. Hofladen, Markt) und je Bereich die
+   wiederkehrenden Schichten eintragen (Wochentag, Zeit, Personen). Beim Stempeln wählt man den Bereich, das PDF zeigt ihn
+   und zählt die Stunden je Bereich zusammen.
+5. **Dienstplan:** unter Einstellungen → Dienstplan einschalten. Mitarbeiter sagen unter „Plan“ je Schicht zu,
+   Admins erstellen den Plan, kopieren ihn für WhatsApp und buchen vergangene Schichten mit einem Tipp als Arbeitszeit.
+6. **Lohn:** im Team den Stundenlohn eintragen (freiwillig). Die App zeigt den Verdienst und warnt vor der
+   Minijob-Grenze (Mindestlohn × 130 ÷ 3; 2026: 603 €). Den Mindestlohn je Jahr pflegt der Betreiber unter Einstellungen.
+   Verbindlich prüft weiterhin die Lohnbuchhaltung – Zuschläge und Minijobs bei anderen Arbeitgebern kennt die App nicht.
+7. **Privat:** Einstellungen → Private Zeiterfassung. Nur für den Inhaber sichtbar.
 
 ## Anmeldung über Pocket ID
 
@@ -79,15 +86,6 @@ alte Links führen zur Anmeldeseite.
    (Groß-/Kleinschreibung, Akzente und doppelte Leerzeichen egal) und danach fest über die Pocket-ID-Kennung verknüpft.
    Kein oder mehrdeutiger Treffer → erscheint unter **Offene Anmeldungen** und wird dort zugeordnet.
 5. Optional „Passwort-Anmeldung nur für den Betreiber“ und „nur im Heimnetz“ – der Betreiber-Zugang bleibt als Notfallzugang.
-
-## Alten Planer übernehmen
-
-```bash
-docker compose cp /pfad/alter/planer.db zeiterfassung:/tmp/planer.db
-docker compose exec zeiterfassung node migrate-planner.js /tmp/planer.db "Name deiner Firma"
-docker compose restart zeiterfassung
-```
-Personen, Zusagen, Einteilungen und Einstellungen werden übernommen. Die Helfer melden sich danach mit Pocket ID an.
 
 ## Kimai (nur lesen)
 

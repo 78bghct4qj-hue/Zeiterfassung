@@ -2,8 +2,26 @@
 /* Zeit: Stempeln, Monatsliste, Nachtragen – für sich selbst und (Verwaltung) für andere Personen. */
 (function () {
   const { h } = Z;
-  const SRC = { live: 'gestempelt', nachtrag: 'nachgetragen', plan: 'aus Markt-Plan', admin: 'durch Verwaltung', kimai: 'Kimai' };
+  const SRC = { live: 'gestempelt', nachtrag: 'nachgetragen', plan: 'aus Dienstplan', admin: 'durch Verwaltung', kimai: 'Kimai' };
   const base = () => `/api/o/${Z.orgId}/time`;
+
+  const areas = () => (Z.org() && Z.org().areas) || [];
+  const LAST = () => 'ze_area_' + Z.orgId;
+  const lastArea = () => { try { return Number(localStorage.getItem(LAST())) || null; } catch (e) { return null; } };
+  const rememberArea = (id) => { try { localStorage.setItem(LAST(), String(id || '')); } catch (e) { /* egal */ } };
+  /** Auswahl des Bereichs: heutige Schicht laut Plan, sonst zuletzt benutzt, bei nur einem Bereich dieser. */
+  function defaultArea(st) {
+    const list = areas(); if (!list.length) return null;
+    const today = (st.pendingPlan || []).find((p) => p.date === Z.me.today);
+    if (today && list.some((a) => a.id === today.areaId)) return today.areaId;
+    const last = lastArea(); if (list.some((a) => a.id === last)) return last;
+    return list.length === 1 ? list[0].id : null;
+  }
+  function areaSelect(cur) {
+    if (!areas().length) return null;
+    return h('label', { class: 'field' }, 'Bereich', h('select', { name: 'area' }, h('option', { value: '' }, '– ohne –'),
+      areas().map((a) => h('option', { value: a.id, selected: a.id === cur }, a.name))));
+  }
 
   /* ---------- Stempeln ---------- */
   function clockCard(st, reload) {
@@ -12,25 +30,36 @@
     const run = st.running;
     const thisMonth = Z.month === Z.me.today.slice(0, 7);
     const todayNet = thisMonth ? st.entries.filter((e) => e.date === Z.me.today).reduce((a, e) => a + (e.netMin || 0), 0) : null;
+    let area = defaultArea(st);
+    const startBtn = h('button', { class: 'btn big', onclick: Z.act(async () => {
+      if (areas().length && !area) { Z.toast('Bitte zuerst den Bereich wählen.', true); return; }
+      rememberArea(area); await Z.post(`${base()}/start`, { areaId: area }); reload();
+    }) }, 'Arbeit beginnen');
+    const picker = !run && areas().length > 1 ? h('div', { class: 'areas', role: 'group', 'aria-label': 'Bereich' }, areas().map((a) => h('button', { type: 'button', 'aria-pressed': a.id === area ? 'true' : 'false',
+      onclick: (ev) => { area = a.id; ev.currentTarget.parentNode.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === ev.currentTarget ? 'true' : 'false')); } }, a.name))) : null;
+    const e = st.earn;
     return h('section', { class: 'card sect now' + (run ? ' running' : '') },
       h('div', { class: 'row spread' }, clock,
         h('div', { class: 'stat' },
           todayNet !== null ? h('div', {}, h('span', { class: 'sub' }, 'Heute'), h('b', {}, Z.hm(todayNet) + ' h')) : null,
-          h('div', {}, h('span', { class: 'sub' }, thisMonth ? 'Diesen Monat' : Z.monthName(Z.month)), h('b', {}, Z.hm(st.totals.netMin) + ' h')))),
-      run ? h('p', { class: 'okbox' }, `Läuft seit ${run.start} Uhr${run.date !== Z.me.today ? ' (' + Z.dateDE(run.date) + ')' : ''}`) : null,
+          h('div', {}, h('span', { class: 'sub' }, thisMonth ? 'Diesen Monat' : Z.monthName(Z.month)), h('b', {}, Z.hm(st.totals.netMin) + ' h')),
+          e ? h('div', { title: e.text }, h('span', { class: 'sub' }, e.limit ? 'Verdienst / Grenze' : 'Verdienst'), h('b', { class: e.level === 'over' ? 'bad-text' : e.level === 'warn' ? 'warn' : '' }, Z.euro(e.cents).replace(',00', ''), e.limit ? h('small', { class: 'sub' }, ' / ' + Z.euro(e.limit).replace(',00', '')) : null)) : null)),
+      e && e.level !== 'ok' && e.level !== 'none' ? h('div', { class: e.level === 'over' ? 'badbox small' : 'warnbox small' }, e.text) : null,
+      run ? h('p', { class: 'okbox' }, `Läuft seit ${run.start} Uhr${run.date !== Z.me.today ? ' (' + Z.dateDE(run.date) + ')' : ''}${run.areaId ? ' · ' + Z.areaName(run.areaId) : ''}`) : null,
+      picker,
       run
         ? h('button', { class: 'btn big stop', onclick: Z.act(async () => { const r = await Z.post(`${base()}/stop`); Z.toast(`Gebucht: ${Z.hm(r.entry.netMin)} h${r.entry.pauseMin ? ', Pause ' + r.entry.pauseMin + ' Min' : ''}`); reload(); }) }, 'Arbeit beenden')
-        : h('button', { class: 'btn big', onclick: Z.act(async () => { await Z.post(`${base()}/start`); reload(); }) }, 'Arbeit beginnen'));
+        : startBtn);
   }
 
   function planBox(st, reload) {
     if (!st.pendingPlan || !st.pendingPlan.length) return null;
     return h('section', { class: 'card sect' },
-      h('h3', {}, 'Laut Markt-Plan eingeteilt'),
-      h('p', { class: 'sub small' }, 'Mit einem Tipp übernimmst du die geplanten Zeiten. Ändern kannst du sie danach jederzeit.'),
+      h('h3', {}, 'Laut Dienstplan eingeteilt'),
+      h('p', { class: 'sub small' }, 'Nicht gestempelt? Mit einem Tipp übernimmst du die geplanten Zeiten. Ändern kannst du sie danach jederzeit.'),
       st.pendingPlan.map((p) => h('div', { class: 'row spread' },
-        h('span', {}, h('b', {}, Z.dayShort(p.date)), ` ${p.start}–${p.end}`),
-        h('button', { class: 'btn small', onclick: Z.act(async () => { await Z.post(`${base()}/from-plan`, { date: p.date, start: p.start, end: p.end }); Z.toast('Übernommen'); reload(); }) }, 'Übernehmen'))));
+        h('span', {}, h('b', {}, Z.dayShort(p.date)), ` ${p.start}–${p.end} · ${p.area}`),
+        p.date === Z.me.today ? h('span', { class: 'sub small' }, 'heute') : h('button', { class: 'btn small', onclick: Z.act(async () => { await Z.post(`${base()}/from-plan`, { shiftId: p.shiftId }); Z.toast('Übernommen'); reload(); }) }, 'Übernehmen'))));
   }
 
   /* ---------- Buchung anlegen oder ändern ---------- */
@@ -40,14 +69,16 @@
     const eIn = h('input', { type: 'time', value: e ? e.end || '' : '', required: !e });
     const pIn = h('input', { type: 'number', min: 0, max: 240, step: 5, value: e && !e.pauseAuto ? String(e.pauseMin) : '', placeholder: 'auto', class: 'narrow' });
     const nIn = h('input', { type: 'text', class: 'wide', maxlength: 200, value: e ? e.note || '' : '', placeholder: 'Notiz (optional)' });
+    const aSel = areaSelect(e ? e.areaId : lastArea());
+    const aVal = () => { const v = aSel && aSel.querySelector('select').value; return v ? Number(v) : null; };
     Z.dialog(e ? 'Buchung ändern' : 'Zeit nachtragen', (close) => h('form', { class: 'sect', onsubmit: async (ev) => {
       ev.preventDefault();
       const b = ev.submitter; if (b) b.disabled = true;
       try {
         if (e) {
-          await Z.patch(`${base()}/entries/${e.id}`, { date: dIn.value, start: sIn.value, end: eIn.value || null, note: nIn.value, pause: pIn.value === '' ? '' : Number(pIn.value) });
+          await Z.patch(`${base()}/entries/${e.id}`, { date: dIn.value, start: sIn.value, end: eIn.value || null, note: nIn.value, pause: pIn.value === '' ? '' : Number(pIn.value), ...(aSel ? { areaId: aVal() } : {}) });
         } else {
-          const payload = { ...subj, date: dIn.value, start: sIn.value, end: eIn.value, note: nIn.value };
+          const payload = { ...subj, date: dIn.value, start: sIn.value, end: eIn.value, note: nIn.value, areaId: aVal() };
           if (pIn.value !== '') payload.pause = Number(pIn.value);
           const r = await Z.post(`${base()}/entries`, payload);
           Z.toast(`Gespeichert: ${Z.hm(r.entry.netMin)} h, Pause ${r.entry.pauseMin} Min`);
@@ -57,7 +88,7 @@
       } catch (err) { Z.toast(err.message, true); } finally { if (b) b.disabled = false; }
     } },
       h('div', { class: 'form' }, h('label', {}, 'Datum', dIn), h('label', {}, 'Von', sIn), h('label', {}, 'Bis', eIn), h('label', {}, 'Pause (Min)', pIn)),
-      nIn,
+      aSel, nIn,
       h('p', { class: 'field-note' }, 'Pause leer lassen = automatisch nach den Regeln, 0 = keine Pause.'),
       h('div', { class: 'row end' }, h('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Abbrechen'), h('button', { class: 'btn', type: 'submit' }, 'Speichern'))));
   }
@@ -67,6 +98,7 @@
     if (e.endDate && e.endDate !== e.date) info.push('endet am ' + Z.dateDE(e.endDate));
     if (e.open) info.push('läuft noch');
     else info.push(`Pause ${e.pauseMin} Min${e.pauseAuto ? ' (auto)' : ''}`);
+    if (e.areaId) info.push(Z.areaName(e.areaId) || 'Bereich');
     info.push(SRC[e.source] || e.source);
     if (e.late) info.push(`${e.lateDays} Tage später erfasst`);
     if (e.note) info.push(e.note);

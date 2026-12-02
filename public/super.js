@@ -111,6 +111,25 @@
   });
 
   /* ---------- Kimai ---------- */
+  /* ---------- Mindestlohn ---------- */
+  sys('mindestlohn', 'Mindestlohn', 'daraus folgt die Minijob-Grenze', async function ml(inner, pre) {
+    const d = pre || await Z.get('/api/super/mindestlohn');
+    const rows = d.rows.map((r) => ({ ...r }));
+    const box = h('div', { class: 'sect tight' });
+    const draw = () => Z.mount(box, rows.map((r, i) => h('div', { class: 'row nowrap' },
+      h('input', { type: 'number', min: 2015, max: 2100, class: 'narrow', value: r.year, 'aria-label': 'Jahr', oninput: (ev) => { r.year = Number(ev.target.value); } }),
+      h('input', { type: 'text', inputmode: 'decimal', class: 'narrow', value: String(r.value.toFixed(2)).replace('.', ','), 'aria-label': 'Mindestlohn in Euro', oninput: (ev) => { r.value = ev.target.value; } }),
+      h('span', { class: 'sub small' }, r.limit ? `→ Grenze ${Z.euro(r.limit * 100).replace(',00', '')}` : ''),
+      h('button', { class: 'btn link', type: 'button', onclick: () => { rows.splice(i, 1); draw(); } }, '✕'))));
+    draw();
+    Z.mount(inner, h('section', { class: 'card sect' },
+      h('p', { class: 'sub small' }, 'Gesetzlicher Mindestlohn je Jahr (brutto pro Stunde). Daraus berechnet die App die Minijob-Verdienstgrenze: Mindestlohn × 130 ÷ 3, auf volle Euro aufgerundet. Wenn die Bundesregierung einen neuen Mindestlohn beschließt, hier eine Zeile ergänzen.'),
+      box,
+      h('div', { class: 'row' },
+        h('button', { class: 'btn ghost small', type: 'button', onclick: () => { const y = Math.max(...rows.map((r) => r.year), new Date().getFullYear()) + 1; rows.push({ year: y, value: '' }); draw(); } }, '+ Jahr'),
+        h('button', { class: 'btn', type: 'button', onclick: Z.act(async () => { ml(inner, await Z.put('/api/super/mindestlohn', { rows })); Z.toast('Gespeichert'); }) }, 'Speichern'))));
+  });
+
   sys('kimai', 'Kimai', 'Zeiten aus Kimai übernehmen', async function kimai(inner) {
     const { config: c, orgs } = await Z.get('/api/super/kimai');
     const redraw = () => kimai(inner);

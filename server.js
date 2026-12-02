@@ -53,7 +53,7 @@ function asset(buf, type, cache) {
 }
 const read = (f) => fs.readFileSync(path.join(PUBLIC_DIR, f));
 // Alle Skripte in fester Reihenfolge zu einer Datei zusammenfassen: eine Anfrage statt sechs.
-const bundle = Buffer.concat(['core.js', 'time.js', 'markt.js', 'admin.js', 'settings.js', 'super.js'].map((f) => Buffer.concat([read(f), Buffer.from('\n')])));
+const bundle = Buffer.concat(['core.js', 'time.js', 'plan.js', 'admin.js', 'settings.js', 'super.js'].map((f) => Buffer.concat([read(f), Buffer.from('\n')])));
 const STATIC = {
   '/static/style.css': asset(read('style.css'), 'text/css; charset=utf-8', 'no-cache'),
   '/static/app.js': asset(bundle, 'application/javascript; charset=utf-8', 'no-cache'),

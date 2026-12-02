@@ -28,6 +28,9 @@ a{color:var(--accent)}
 .sub{color:var(--muted)}
 .small{font-size:.8rem}
 .warn{color:var(--warn)}
+.bad-text{color:var(--bad)}
+h4{font-size:.95rem;margin:8px 0 0}
+.area-card .tpl-list{display:flex;flex-direction:column;gap:6px}
 .mono{font-family:var(--mono);font-size:.78rem}
 
 /* ---- Kopf und Navigation ---- */
@@ -111,6 +114,13 @@ label.chk{display:flex;flex-direction:row;gap:9px;align-items:center;font-size:.
 .pill{font-size:.72rem;color:var(--muted);border:1px solid var(--line-2);border-radius:20px;padding:0 7px;white-space:nowrap;font-weight:500}
 .pill.warn{color:var(--warn);border-color:currentColor}
 .pill.ok{color:var(--ok);border-color:currentColor}
+.pill.bad{color:var(--bad);border-color:currentColor;font-weight:600}
+.areas{display:flex;flex-wrap:wrap;gap:6px}
+.areas button{flex:1 1 auto;border:1px solid var(--line-2);background:var(--surface);border-radius:var(--r);padding:10px 12px;cursor:pointer;font-size:.95rem}
+.areas button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:600}
+.shift-h{font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:14px 0 -2px}
+.tpl{display:grid;grid-template-columns:62px minmax(0,1fr) minmax(0,1fr) 52px 26px;gap:5px;align-items:center}
+.tpl select,.tpl input{min-width:0;width:100%;padding:7px 5px;font-size:.92rem}
 .pill.inline{margin-left:8px;vertical-align:1px}
 
 /* ---- Listen mit antippbaren Zeilen ---- */

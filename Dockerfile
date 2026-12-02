@@ -1,7 +1,7 @@
 FROM node:22-slim
 ENV NODE_ENV=production NODE_NO_WARNINGS=1 DATA_DIR=/data PORT=3000 TZ=Europe/Berlin
 WORKDIR /app
-COPY package.json server.js migrate-planner.js reset-password.js ./
+COPY package.json server.js reset-password.js ./
 COPY lib ./lib
 COPY public ./public
 RUN mkdir -p /data && chown node:node /data

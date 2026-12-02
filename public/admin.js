@@ -16,7 +16,9 @@
       redraw();
     });
     const rows = ov.people.map((p) => h('tr', { class: 'tap', onclick: () => openPerson(p) },
-      h('td', {}, h('b', {}, p.name), p.totals.open ? h('span', { class: 'pill warn inline' }, 'offen') : p.sentAt ? h('span', { class: 'pill inline' }, 'gesendet') : null),
+      h('td', {}, h('b', {}, p.name), p.totals.open ? h('span', { class: 'pill warn inline' }, 'offen') : p.sentAt ? h('span', { class: 'pill inline' }, 'gesendet') : null,
+        p.earn ? h('div', { class: 'small ' + (p.earn.level === 'over' ? 'bad-text' : p.earn.level === 'warn' ? 'warn' : 'sub'), title: p.earn.text },
+          Z.euro0(p.earn.cents), p.earn.planCents ? ` (+${Z.euro0(p.earn.planCents)} Plan)` : '', Z.earnPill(p.earn)) : null),
       h('td', { class: 'r' }, Z.hm(p.totals.netMin)), h('td', { class: 'r' }, Z.dec(p.totals.netMin)), h('td', { class: 'r' }, p.totals.days),
       h('td', { class: 'r' }, h('button', { class: 'btn ghost small', onclick: Z.act(async (ev) => { ev.stopPropagation(); await Z.download(`${o()}/time/export/pdf?month=${ov.month}&person=${p.id}`); }) }, 'PDF'))));
     Z.mount(body,
@@ -28,7 +30,9 @@
           h('thead', {}, h('tr', {}, ['Person', 'Std:Min', 'Dezimal', 'Tage', ''].map((x, i) => h('th', { class: i ? 'r' : '' }, x)))),
           h('tbody', {}, rows.length ? rows : h('tr', {}, h('td', { colspan: 5, class: 'sub' }, 'Keine Buchungen in diesem Monat.'))),
           rows.length ? h('tfoot', {}, h('tr', {}, h('td', {}, h('b', {}, 'Summe')), h('td', { class: 'r' }, h('b', {}, Z.hm(ov.totalMin))), h('td', { class: 'r' }, h('b', {}, Z.dec(ov.totalMin))), h('td', {}), h('td', {}))) : null)),
-        h('p', { class: 'field-note' }, 'Auf eine Person tippen, um ihre Zeiten anzusehen oder zu korrigieren.'),
+        h('p', { class: 'field-note' }, 'Auf eine Person tippen, um ihre Zeiten anzusehen oder zu korrigieren.',
+          ov.people.some((p) => p.earn) ? ' Verdienst = Arbeitszeit × Stundenlohn (ohne Zuschläge und Einmalzahlungen).' : ''),
+        ov.people.filter((p) => p.earn && p.earn.level !== 'ok' && p.earn.level !== 'none').map((p) => h('div', { class: p.earn.level === 'over' ? 'badbox small' : 'warnbox small' }, h('b', {}, p.name + ': '), p.earn.text)),
         h('div', { class: 'row' },
           h('button', { class: 'btn', disabled: !!ov.problems.length, onclick: sendNow }, 'An Lohnbuchhaltung senden'),
           h('button', { class: 'btn ghost', onclick: Z.act(() => Z.download(`${o()}/admin/export/zip?month=${ov.month}`)) }, 'Alle PDFs (ZIP)'),
@@ -39,9 +43,12 @@
   };
 
   /* ================= Team ================= */
+  let meta = {};
   Z.views.team = async function team(body, sub, pre) {
-    const people = pre || (await Z.get(`${o()}/admin/members`)).people;
+    if (!pre) meta = await Z.get(`${o()}/admin/members`);
+    const people = pre || meta.people;
     const redraw = (r) => team(body, sub, r && r.people);
+    const lead = meta.leadLabel || 'Schichtleitung';
     const org = Z.org(); const isSuper = Z.me.person.isSuper;
     const status = (p) => [
       p.oidc ? 'Pocket ID verknüpft' : 'noch nie mit Pocket ID angemeldet',
@@ -51,19 +58,36 @@
     const editPerson = (p) => Z.dialog(p.name, (close) => {
       const nameIn = h('input', { type: 'text', value: p.name, maxlength: 80, class: 'wide' });
       const patch = async (b) => { const r = await Z.patch(`${o()}/admin/members/${p.id}`, b); redraw(r); return r; };
+      const cur = p.wages.find((w) => w.fromMonth <= Z.me.today.slice(0, 7)) || p.wages[p.wages.length - 1];
+      const wageIn = h('input', { type: 'text', inputmode: 'decimal', class: 'narrow', value: cur ? (cur.cents / 100).toFixed(2).replace('.', ',') : '', placeholder: 'z. B. 15,00' });
+      const fromIn = h('input', { type: 'month', value: Z.me.today.slice(0, 7) });
+      const wageCard = h('div', { class: 'sect tight' },
+        h('h4', {}, 'Lohn'),
+        h('div', { class: 'grid2' }, h('label', { class: 'field' }, 'Stundenlohn (€)', wageIn), h('label', { class: 'field' }, 'gilt ab', fromIn)),
+        Z.chk(p.minijob, `Minijob – Verdienstgrenze überwachen (${Z.euro(meta.limit).replace(',00', '')} im Monat)`, Z.act(async (ev) => { await patch({ minijob: ev.target.checked }); })),
+        p.earn ? h('div', { class: p.earn.level === 'over' || p.earn.belowMin ? 'badbox small' : p.earn.level === 'warn' ? 'warnbox small' : 'note small' }, p.earn.text) : null,
+        p.wages.length > 1 ? h('p', { class: 'field-note' }, 'Bisher: ', p.wages.map((w) => `${Z.euro(w.cents)} ab ${Z.monthName(w.fromMonth)}`).join(' · ')) : null,
+        h('p', { class: 'field-note' }, 'Freiwillig. Mit Stundenlohn zeigt die App den Verdienst und warnt vor der Minijob-Grenze – auch schon beim Einteilen. Leer lassen = keine Lohnangabe.'));
       return h('div', { class: 'sect' },
         h('label', { class: 'field' }, 'Name (genau wie in Pocket ID)', nameIn),
         h('div', { class: 'sect tight' },
           Z.chk(p.active, 'Aktiv (kann sich anmelden und stempeln)', Z.act(async (ev) => { await patch({ active: ev.target.checked }); })),
-          org.planner ? Z.chk(p.hanger, 'Kann den Hänger fahren', Z.act(async (ev) => { await patch({ hanger: ev.target.checked }); })) : null,
-          org.planner ? h('label', { class: 'field' }, 'Anreise zum Markt', h('select', { onchange: Z.act(async (ev) => { await patch({ anreise: ev.target.value }); }) },
-            h('option', { value: 'hof', selected: p.anreise === 'hof' }, 'Start am Hof'), h('option', { value: 'direkt', selected: p.anreise !== 'hof' }, 'Direkt zum Markt'))) : null,
+          org.planner ? Z.chk(p.hanger, `${lead} (kann eine Schicht leiten)`, Z.act(async (ev) => { await patch({ hanger: ev.target.checked }); })) : null,
+          org.planner ? Z.chk(p.anreise === 'hof', 'Startet am Betrieb (beginnt bei Bereichen mit Vorlauf früher)', Z.act(async (ev) => { await patch({ anreise: ev.target.checked ? 'hof' : 'direkt' }); })) : null,
           isSuper ? Z.chk(p.role === 'admin', 'Admin dieser Firma (Monat, Team, Einstellungen)', Z.act(async (ev) => { await patch({ role: ev.target.checked ? 'admin' : 'mitarbeiter' }); })) : null),
+        wageCard,
         h('div', { class: 'row spread' },
           h('button', { class: 'btn link danger-text', type: 'button', onclick: Z.act(async () => { if (!Z.confirm(`${p.name} aus der Firma entfernen?`)) return; redraw(await Z.del(`${o()}/admin/members/${p.id}`)); close(); }) }, 'Entfernen'),
           h('div', { class: 'row' },
             h('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Schließen'),
-            h('button', { class: 'btn', type: 'button', onclick: Z.act(async () => { if (nameIn.value.trim() !== p.name) await patch({ name: nameIn.value }); close(); }) }, 'Speichern'))));
+            h('button', { class: 'btn', type: 'button', onclick: Z.act(async () => {
+              const b = {};
+              if (nameIn.value.trim() !== p.name) b.name = nameIn.value;
+              const w = wageIn.value.trim(); const old = cur ? (cur.cents / 100).toFixed(2).replace('.', ',') : '';
+              if (w !== old || (w && fromIn.value !== Z.me.today.slice(0, 7))) { b.wage = w || null; b.wageFrom = fromIn.value; }
+              if (Object.keys(b).length) await patch(b);
+              close();
+            }) }, 'Speichern'))));
     });
 
     const nameIn = h('input', { type: 'text', class: 'wide', maxlength: 80, placeholder: 'Vor- und Nachname, wie in Pocket ID' });
@@ -94,8 +118,9 @@
           h('span', { class: 'nm' }, h('b', {}, p.name),
             p.role === 'admin' ? h('span', { class: 'pill inline' }, 'Admin') : null,
             !p.active ? h('span', { class: 'pill inline' }, 'inaktiv') : null,
-            org.planner && p.hanger ? h('span', { class: 'pill inline' }, 'Hänger') : null),
-          h('span', { class: 'sub small' }, status(p)),
+            org.planner && p.hanger ? h('span', { class: 'pill inline' }, lead) : null,
+            p.earn && p.earn.belowMin ? h('span', { class: 'pill bad inline' }, 'unter Mindestlohn') : Z.earnPill(p.earn)),
+          h('span', { class: 'sub small' }, status(p), p.earn ? ` · ${Z.euro(p.earn.cents)} diesen Monat` : ''),
           h('span', { class: 'chev', 'aria-hidden': 'true' }, '›')))) : h('p', { class: 'sub' }, 'Noch keine Mitarbeiter.')),
       h('section', { class: 'card sect' },
         h('h3', {}, 'Mitarbeiter hinzufügen'),

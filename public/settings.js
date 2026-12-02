@@ -133,32 +133,84 @@
     ];
   }) });
 
-  /* ---------- Markt ---------- */
-  Z.section({ key: 'markt', group: 'org', label: 'Markt-Planer', hint: (org) => (org && org.planner ? 'eingeschaltet' : 'ausgeschaltet'), show: isFirm, render: (inner) => form(inner, (f) => {
-    const days = new Set(String(f.s.market_days || '').split(',').filter(Boolean).map(Number));
-    const dayBox = h('div', { class: 'days' }, [1, 2, 3, 4, 5, 6, 0].map((d) => Z.chk(days.has(d), Z.WD[d], (ev) => {
-      if (ev.target.checked) days.add(d); else days.delete(d);
-      f.val.market_days = [...days].join(',');
-    })));
-    return [
-      h('section', { class: 'card sect' },
-        f.flag('planner_enabled', 'Markt-Planer einschalten'),
-        h('p', { class: 'field-note' }, 'Dann sehen alle Mitarbeiter den Reiter „Markt“ und tragen dort ein, wann sie können.')),
-      h('section', { class: 'card sect' }, h('h3', {}, 'Termine'),
-        h('div', { class: 'field' }, 'Markttage', dayBox),
-        h('div', { class: 'grid2' }, f.num('weeks_ahead', 'Wochen im Voraus planen', 1, 12), f.num('need', 'Personen pro Markttag', 1, 20))),
-      h('section', { class: 'card sect' }, h('h3', {}, 'Arbeitszeit für „Als Arbeitszeit buchen“'),
-        h('div', { class: 'grid2' }, f.tim('plan_start_hof', 'Beginn bei Start am Hof'), f.tim('plan_start_direkt', 'Beginn direkt am Markt'), f.tim('plan_end', 'Ende'))),
-      h('section', { class: 'card sect' }, h('h3', {}, 'Einteilung'),
-        f.flag('hangerRequired', 'An jedem Markttag mindestens einen Hänger-Fahrer einteilen'),
-        f.flag('fromHof', 'Hänger-Fahrer bevorzugt aus denen mit Start am Hof'),
-        f.num('retentionDays', 'Planungsdaten behalten (Tage)', 14, 730)),
-    ];
-  }) });
+  /* ---------- Bereiche und Schichten ---------- */
+  const WDS = [1, 2, 3, 4, 5, 6, 0];
+  Z.section({ key: 'bereiche', group: 'org', label: 'Bereiche und Schichten', hint: (org) => (org && org.areas && org.areas.length ? org.areas.map((a) => a.name).join(', ') : 'z. B. Hofladen, Markt'), show: isFirm, async render(inner) {
+    const draw = (d) => {
+      if (d.me) { Z.me = d.me; }
+      const planner = Z.org().planner;
+      const nameIn = h('input', { type: 'text', maxlength: 80, placeholder: 'z. B. Hofladen' });
+      const add = Z.act(async () => { if (!nameIn.value.trim()) return; draw(await Z.post(`${o()}/admin/areas`, { name: nameIn.value })); Z.toast('Bereich angelegt'); });
+      Z.mount(inner,
+        h('section', { class: 'card sect' },
+          h('p', { class: 'sub small' }, 'Ein Bereich ist ein Ort oder eine Tätigkeit, z. B. Hofladen, Markt oder Ernte. Beim Stempeln wählt man ihn aus, auf dem Nachweis steht er bei jeder Buchung, und die Stunden werden je Bereich zusammengezählt.'),
+          h('div', { class: 'row nowrap' }, nameIn, h('button', { class: 'btn', onclick: add }, 'Bereich anlegen'))),
+        d.areas.map((a) => areaCard(a, d.templates.filter((t) => t.areaId === a.id), planner, draw)));
+    };
+    draw(await Z.get(`${o()}/admin/areas`));
+  } });
+
+  function areaCard(a, tpls, planner, draw) {
+    const rows = tpls.map((t) => ({ ...t }));
+    const v = { name: a.name, need: a.need, earlyMin: a.earlyMin, leadRequired: a.leadRequired, active: a.active };
+    const list = h('div', { class: 'tpl-list' });
+    const drawRows = () => Z.mount(list, rows.map((r, i) => h('div', { class: 'tpl' },
+      h('select', { 'aria-label': 'Wochentag', onchange: (ev) => { r.weekday = Number(ev.target.value); } }, WDS.map((d) => h('option', { value: d, selected: r.weekday === d }, Z.WD[d]))),
+      h('input', { type: 'time', value: r.start, 'aria-label': 'Beginn', oninput: (ev) => { r.start = ev.target.value; } }),
+      h('input', { type: 'time', value: r.end, 'aria-label': 'Ende', oninput: (ev) => { r.end = ev.target.value; } }),
+      h('input', { type: 'number', min: 1, max: 50, class: 'tiny', value: r.need, 'aria-label': 'Personen', oninput: (ev) => { r.need = Number(ev.target.value); } }),
+      h('button', { class: 'btn link', type: 'button', 'aria-label': 'Schicht entfernen', onclick: () => { rows.splice(i, 1); drawRows(); } }, '✕'))),
+    rows.length ? null : h('p', { class: 'sub small' }, 'Noch keine wiederkehrenden Schichten.'));
+    drawRows();
+    return h('section', { class: 'card sect area-card' + (a.active ? '' : ' off') },
+      h('div', { class: 'grid2' },
+        h('label', { class: 'field' }, 'Name', h('input', { type: 'text', value: a.name, maxlength: 80, oninput: (ev) => { v.name = ev.target.value; } })),
+        h('label', { class: 'field' }, 'Personen pro Schicht', h('input', { type: 'number', min: 1, max: 50, value: a.need, oninput: (ev) => { v.need = Number(ev.target.value); } }))),
+      Z.chk(a.active, 'Aktiv (beim Stempeln und im Plan wählbar)', (ev) => { v.active = ev.target.checked; }),
+      planner ? [
+        h('h4', {}, 'Wiederkehrende Schichten'),
+        h('p', { class: 'field-note' }, 'Daraus entstehen die Schichten im Dienstplan, so viele Wochen im Voraus wie unter „Dienstplan“ eingestellt. Wochentag, Beginn, Ende, Personen.'),
+        list,
+        h('button', { class: 'btn ghost small', type: 'button', onclick: () => { rows.push({ weekday: 6, start: '08:00', end: '12:00', need: v.need }); drawRows(); } }, '+ Schicht'),
+        h('details', {}, h('summary', { class: 'small' }, 'Weitere Einstellungen'),
+          h('div', { class: 'sect tight' },
+            Z.chk(a.leadRequired, 'In jeder Schicht mindestens eine Person mit Leitungs-Merkmal (z. B. Hänger-Fahrer) einteilen', (ev) => { v.leadRequired = ev.target.checked; }),
+            h('label', { class: 'field' }, 'Wer am Betrieb startet, beginnt so viele Minuten früher', h('input', { type: 'number', min: 0, max: 240, step: 5, class: 'narrow', value: a.earlyMin, oninput: (ev) => { v.earlyMin = Number(ev.target.value); } })))),
+      ] : h('p', { class: 'field-note' }, 'Wiederkehrende Schichten gibt es, sobald unter „Dienstplan“ der Plan eingeschaltet ist.'),
+      h('div', { class: 'row spread' },
+        h('button', { class: 'btn link danger-text', type: 'button', onclick: Z.act(async () => {
+          if (!Z.confirm(`Bereich „${a.name}“ löschen? Seine Schichten und Zusagen entfallen.`)) return;
+          draw(await Z.del(`${o()}/admin/areas/${a.id}`)); Z.toast('Gelöscht');
+        }) }, 'Löschen'),
+        h('button', { class: 'btn', type: 'button', onclick: Z.act(async () => {
+          const body = { ...v };
+          if (planner) body.templates = rows;
+          draw(await Z.patch(`${o()}/admin/areas/${a.id}`, body)); Z.toast('Gespeichert');
+        }) }, 'Speichern')));
+  }
+
+  /* ---------- Dienstplan ---------- */
+  Z.section({ key: 'plan', group: 'org', label: 'Dienstplan', hint: (org) => (org && org.planner ? 'eingeschaltet' : 'ausgeschaltet'), show: isFirm, render: (inner) => form(inner, (f) => [
+    h('section', { class: 'card sect' },
+      f.flag('planner_enabled', 'Dienstplan einschalten'),
+      h('p', { class: 'field-note' }, 'Dann sehen alle Mitarbeiter den Reiter „Plan“ und tippen dort an, wann sie können. Die Schichten kommen aus Einstellungen → Bereiche und Schichten.')),
+    h('section', { class: 'card sect' },
+      h('div', { class: 'grid2' }, f.num('weeks_ahead', 'Wochen im Voraus planen', 1, 12), f.num('retentionDays', 'Planungsdaten behalten (Tage)', 14, 730)),
+      f.txt('lead_label', 'Name des Leitungs-Merkmals', { maxlength: 40, placeholder: 'z. B. Hänger-Fahrer, Schichtleitung' }),
+      f.flag('fromHof', 'Leitung bevorzugt aus denen, die am Betrieb starten')),
+  ]) });
+
+  /* ---------- Lohn ---------- */
+  Z.section({ key: 'lohn', group: 'org', label: 'Lohn und Minijob-Grenze', hint: 'Verdienst anzeigen, Warnungen', show: isFirm, render: (inner) => form(inner, (f) => [
+    h('section', { class: 'card sect' },
+      h('p', { class: 'sub small' }, 'Den Stundenlohn trägst du im Team bei jeder Person ein. Die App rechnet daraus den Verdienst (Arbeitszeit × Stundenlohn) und warnt, wenn ein Minijobber an die Verdienstgrenze kommt – im Monat, im Jahresdurchschnitt und schon beim Einteilen.'),
+      f.flag('show_earn_self', 'Mitarbeiter sehen ihren eigenen Verdienst und Stand zur Grenze'),
+      h('p', { class: 'field-note' }, 'Die Grenze folgt dem Mindestlohn (Mindestlohn × 130 ÷ 3, aufgerundet). Zuschläge, Einmalzahlungen und Minijobs bei anderen Arbeitgebern kennt die App nicht – die verbindliche Prüfung bleibt bei der Lohnbuchhaltung.')),
+  ]) });
 
   /* ---------- Protokoll ---------- */
-  const ACTION = { edit: 'Buchung geändert', delete: 'Buchung gelöscht', add: 'Buchung angelegt', edit_after_send: 'Nach Versand geändert', delete_after_send: 'Nach Versand gelöscht', send: 'Versand', settings: 'Einstellungen', breakrules: 'Pausenregeln', link_issue: 'Link erstellt (alt)', link_revoke: 'Link gesperrt (alt)', members_add: 'Mitarbeiter hinzugefügt', member_remove: 'Mitarbeiter entfernt', member_role: 'Rolle geändert', oidc_link: 'Pocket ID verknüpft', oidc_unlink: 'Pocket ID gelöst' };
-  const fmt = (x) => (x ? (x.date ? `${x.date} ${x.start}–${x.end || ''} P${x.pauseMin}` : JSON.stringify(x)) : '');
+  const ACTION = { area: 'Bereich geändert', area_remove: 'Bereich gelöscht', wage: 'Stundenlohn', mindestlohn: 'Mindestlohn', edit: 'Buchung geändert', delete: 'Buchung gelöscht', add: 'Buchung angelegt', edit_after_send: 'Nach Versand geändert', delete_after_send: 'Nach Versand gelöscht', send: 'Versand', settings: 'Einstellungen', breakrules: 'Pausenregeln', link_issue: 'Link erstellt (alt)', link_revoke: 'Link gesperrt (alt)', members_add: 'Mitarbeiter hinzugefügt', member_remove: 'Mitarbeiter entfernt', member_role: 'Rolle geändert', oidc_link: 'Pocket ID verknüpft', oidc_unlink: 'Pocket ID gelöst' };
+  const fmt = (x) => (x ? (x.date ? `${x.date} ${x.start}–${x.end || ''} P${x.pauseMin}${x.areaId ? ' ' + (Z.areaName(x.areaId) || 'B' + x.areaId) : ''}` : x.wages ? x.wages.map((w) => `${Z.euro(w.cents)} ab ${w.fromMonth}`).join(', ') || 'kein Lohn' : JSON.stringify(x)) : '');
   Z.section({ key: 'protokoll', group: 'org', label: 'Änderungsprotokoll', hint: 'wer hat wann was geändert', show: isAdmin, async render(inner) {
     const rows = await Z.get(`${o()}/admin/audit?limit=200`);
     Z.mount(inner, h('section', { class: 'card sect' },
