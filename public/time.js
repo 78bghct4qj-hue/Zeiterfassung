@@ -5,7 +5,8 @@
   const SRC = { live: 'gestempelt', offline: 'offline gestempelt', nachtrag: 'nachgetragen', plan: 'aus Dienstplan', admin: 'durch Verwaltung', kimai: 'Kimai' };
   const base = () => `/api/o/${Z.orgId}/time`;
 
-  const areas = () => (Z.org() && Z.org().areas) || [];
+  /** Bereiche zum Stempeln: nur die eigenen Teams (keine Zuordnung = alle). */
+  const areas = () => { const o = Z.org(); if (!o) return []; const my = o.myAreas || []; return (o.areas || []).filter((a) => !my.length || my.includes(a.id)); };
   const LAST = () => 'ze_area_' + Z.orgId;
   const lastArea = () => { try { return Number(localStorage.getItem(LAST())) || null; } catch (e) { return null; } };
   const rememberArea = (id) => { try { localStorage.setItem(LAST(), String(id || '')); } catch (e) { /* egal */ } };

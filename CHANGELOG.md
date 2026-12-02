@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen an der Zeiterfassung. Versionen folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.2.0] – 2026-12-02
+
+### Neu
+- **Teams:** Im Team-Dialog legst du fest, in welchen Bereichen eine Person arbeitet. Sie sieht im Plan nur deren Schichten,
+  wählt beim Stempeln nur diese Bereiche und wird von „Plan erstellen“ nur dort eingeteilt. Nichts angehakt = alle Bereiche.
+  Die Teamliste lässt sich nach Bereich filtern; beim Einteilen stehen Personen aus anderen Teams am Ende.
+- **Nicht an die Lohnbuchhaltung:** Personen wie Inhaber oder Familie stempeln normal, fehlen aber in Versand, ZIP, CSV
+  und DATEV. In „Monat“ bleiben ihre Stunden sichtbar (Etikett „kein Versand“), offene Buchungen von ihnen blockieren den Versand nicht.
+- **Benachrichtigungen wählen:** Jeder stellt unter Einstellungen → Anmeldung, Benachrichtigungen selbst ein, welche Hinweise
+  er bekommt (neue Einteilung, nicht eingestempelt, vergessen auszustempeln; Admins zusätzlich Minijob-Grenze).
+
+### Umstellung von 1.1
+- Keine Handgriffe nötig. Bestehende Personen sind allen Bereichen zugeordnet und bleiben im Versand.
+
 ## [1.1.0] – 2026-12-02
 
 Aus der Zeiterfassung wird ein Werkzeug für Betriebe mit Aushilfen und Minijobbern: **Dienstplan → Stempeln → Nachweis**.
@@ -67,5 +81,6 @@ Erste öffentliche Version.
 - Unveränderliches Änderungsprotokoll, Aufbewahrung ≥ 24 Monate (MiLoG)
 - Lizenz AGPL-3.0
 
+[1.2.0]: https://github.com/78bghct4qj-hue/Zeiterfassung/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/78bghct4qj-hue/Zeiterfassung/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/78bghct4qj-hue/Zeiterfassung/releases/tag/v1.0.0

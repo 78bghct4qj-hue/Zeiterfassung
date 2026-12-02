@@ -16,7 +16,7 @@
       redraw();
     });
     const rows = ov.people.map((p) => h('tr', { class: 'tap', onclick: () => openPerson(p) },
-      h('td', {}, h('b', {}, p.name), p.totals.open ? h('span', { class: 'pill warn inline' }, 'offen') : p.sentAt ? h('span', { class: 'pill inline' }, 'gesendet') : null,
+      h('td', {}, h('b', {}, p.name), p.noExport ? h('span', { class: 'pill inline', title: 'Nicht an die Lohnbuchhaltung' }, 'kein Versand') : p.totals.open ? h('span', { class: 'pill warn inline' }, 'offen') : p.sentAt ? h('span', { class: 'pill inline' }, 'gesendet') : null,
         p.earn ? h('div', { class: 'small ' + (p.earn.level === 'over' ? 'bad-text' : p.earn.level === 'warn' ? 'warn' : 'sub'), title: p.earn.text },
           Z.euro0(p.earn.cents), p.earn.planCents ? ` (+${Z.euro0(p.earn.planCents)} Plan)` : '', Z.earnPill(p.earn)) : null),
       h('td', { class: 'r' }, Z.hm(p.totals.netMin)), h('td', { class: 'r' }, Z.dec(p.totals.netMin)), h('td', { class: 'r' }, p.totals.days),
@@ -46,7 +46,7 @@
   };
 
   /* ================= Team ================= */
-  let meta = {};
+  let meta = {}; let teamFilter = 0;
   Z.views.team = async function team(body, sub, pre) {
     if (!pre) meta = await Z.get(`${o()}/admin/members`);
     const people = pre || meta.people;
@@ -79,7 +79,15 @@
           Z.chk(p.active, 'Aktiv (kann sich anmelden und stempeln)', Z.act(async (ev) => { await patch({ active: ev.target.checked }); })),
           org.planner ? Z.chk(p.hanger, `${lead} (kann eine Schicht leiten)`, Z.act(async (ev) => { await patch({ hanger: ev.target.checked }); })) : null,
           org.planner ? Z.chk(p.anreise === 'hof', 'Startet am Betrieb (beginnt bei Bereichen mit Vorlauf früher)', Z.act(async (ev) => { await patch({ anreise: ev.target.checked ? 'hof' : 'direkt' }); })) : null,
-          isSuper ? Z.chk(p.role === 'admin', 'Admin dieser Firma (Monat, Team, Einstellungen)', Z.act(async (ev) => { await patch({ role: ev.target.checked ? 'admin' : 'mitarbeiter' }); })) : null),
+          isSuper ? Z.chk(p.role === 'admin', 'Admin dieser Firma (Monat, Team, Einstellungen)', Z.act(async (ev) => { await patch({ role: ev.target.checked ? 'admin' : 'mitarbeiter' }); })) : null,
+          Z.chk(p.noExport, 'Nicht an die Lohnbuchhaltung (z. B. Inhaber, Familie) – fehlt in Versand, ZIP, CSV und DATEV', Z.act(async (ev) => { await patch({ noExport: ev.target.checked }); }))),
+        org.areas.length ? h('div', { class: 'sect tight' },
+          h('h4', {}, 'Teams'),
+          h('p', { class: 'field-note' }, 'In welchen Bereichen arbeitet die Person? Sie sieht im Plan nur deren Schichten, wählt beim Stempeln nur diese Bereiche und wird nur dort eingeteilt. Nichts angehakt = alle Bereiche.'),
+          h('div', { class: 'chips' }, org.areas.map((a) => Z.chk(p.areas.includes(a.id), a.name, Z.act(async (ev) => {
+            const next = ev.target.checked ? [...p.areas, a.id] : p.areas.filter((x) => x !== a.id);
+            p.areas = next; await patch({ areas: next });
+          }))))) : null,
         wageCard,
         h('div', { class: 'row spread' },
           h('button', { class: 'btn link danger-text', type: 'button', onclick: Z.act(async () => { if (!Z.confirm(`${p.name} aus der Firma entfernen?`)) return; redraw(await Z.del(`${o()}/admin/members/${p.id}`)); close(); }) }, 'Entfernen'),
@@ -105,7 +113,9 @@
     nameIn.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); add({ currentTarget: addBtn }); } });
     const addBtn = h('button', { class: 'btn', onclick: add }, 'Hinzufügen');
     const mine = people.some((p) => p.id === Z.me.person.id);
-    const list = people.slice().sort((a, b) => b.active - a.active);
+    if (!org.areas.some((a) => a.id === teamFilter)) teamFilter = 0;
+    const list = people.filter((p) => !teamFilter || !p.areas.length || p.areas.includes(teamFilter)).sort((a, b) => b.active - a.active);
+    const areaNames = (p) => (p.areas.length && org.areas.length > 1 ? p.areas.map((id) => Z.areaName(id)).filter(Boolean).join(', ') : '');
 
     let existing = null;
     if (isSuper) {
@@ -119,14 +129,16 @@
 
     Z.mount(body,
       h('section', { class: 'card sect' },
-        h('div', { class: 'row spread' }, h('h2', {}, `Team (${people.filter((p) => p.active).length})`)),
+        h('div', { class: 'row spread' }, h('h2', {}, `Team (${list.filter((p) => p.active).length})`)),
+        org.areas.length > 1 ? Z.seg([[0, 'Alle']].concat(org.areas.map((a) => [a.id, a.name])), teamFilter, (k) => { teamFilter = k; redraw({ people }); }) : null,
         list.length ? h('div', { class: 'list' }, list.map((p) => h('button', { class: 'person tap' + (p.active ? '' : ' off'), type: 'button', onclick: () => editPerson(p) },
           h('span', { class: 'nm' }, h('b', {}, p.name),
             p.role === 'admin' ? h('span', { class: 'pill inline' }, 'Admin') : null,
             !p.active ? h('span', { class: 'pill inline' }, 'inaktiv') : null,
             org.planner && p.hanger ? h('span', { class: 'pill inline' }, lead) : null,
+            p.noExport ? h('span', { class: 'pill inline' }, 'kein Versand') : null,
             p.earn && p.earn.belowMin ? h('span', { class: 'pill bad inline' }, 'unter Mindestlohn') : Z.earnPill(p.earn)),
-          h('span', { class: 'sub small' }, status(p), p.earn ? ` · ${Z.euro(p.earn.cents)} diesen Monat` : ''),
+          h('span', { class: 'sub small' }, areaNames(p) ? areaNames(p) + ' · ' : '', status(p), p.earn ? ` · ${Z.euro(p.earn.cents)} diesen Monat` : ''),
           h('span', { class: 'chev', 'aria-hidden': 'true' }, '›')))) : h('p', { class: 'sub' }, 'Noch keine Mitarbeiter.')),
       h('section', { class: 'card sect' },
         h('h3', {}, 'Mitarbeiter hinzufügen'),

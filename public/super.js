@@ -181,13 +181,24 @@
       const reg = await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.getSubscription();
       const on = !!sub && Notification.permission === 'granted';
+      const prefs = await Z.get('/api/me/push');
+      const isAdmin = Z.me.orgs.some((x) => x.kind === 'firma' && x.role === 'admin');
+      const KINDS = [['plan', 'Neue Einteilung im Dienstplan'], ['missed', 'Schicht hat begonnen, aber noch nicht eingestempelt'], ['forgot', 'Vergessen auszustempeln'], isAdmin ? ['limit', 'Jemand kommt über die Minijob-Grenze (Verwaltung)'] : null].filter(Boolean);
+      const off = new Set(prefs.off);
+      const choose = h('div', { class: 'sect tight' }, h('h4', {}, 'Was möchtest du bekommen?'),
+        KINDS.map(([k, label]) => Z.chk(!off.has(k), label, Z.act(async (ev) => {
+          if (ev.target.checked) off.delete(k); else off.add(k);
+          await Z.put('/api/me/push/prefs', { off: [...off] }); Z.toast('Gespeichert');
+        }))),
+        h('p', { class: 'field-note' }, 'Gilt für alle deine Geräte.'));
       Z.mount(box, h('h3', {}, 'Benachrichtigungen'), intro,
         Notification.permission === 'denied' ? h('div', { class: 'warnbox small' }, 'Benachrichtigungen sind für diese Seite blockiert. Erlaube sie in den Browser- bzw. App-Einstellungen und lade die Seite neu.') : null,
         on ? h('div', { class: 'okbox small' }, 'Auf diesem Gerät eingeschaltet.') : null,
         h('div', { class: 'row' },
           on ? h('button', { class: 'btn ghost', onclick: Z.act(async () => { await Z.post('/api/me/push/test'); Z.toast('Test gesendet – kommt in ein paar Sekunden.'); }) }, 'Test senden') : null,
           on ? h('button', { class: 'btn link', onclick: Z.act(async () => { await Z.api('DELETE', '/api/me/push?endpoint=' + encodeURIComponent(sub.endpoint)); await sub.unsubscribe(); draw(); }) }, 'Ausschalten')
-            : h('button', { class: 'btn', disabled: Notification.permission === 'denied', onclick: Z.act(async () => { await Z.enablePush(); Z.toast('Benachrichtigungen eingeschaltet'); draw(); }) }, 'Einschalten')));
+            : h('button', { class: 'btn', disabled: Notification.permission === 'denied', onclick: Z.act(async () => { await Z.enablePush(); Z.toast('Benachrichtigungen eingeschaltet'); draw(); }) }, 'Einschalten')),
+        on ? choose : null);
     };
     draw().catch((e) => Z.mount(box, h('h3', {}, 'Benachrichtigungen'), h('div', { class: 'note small' }, e.message)));
     return box;

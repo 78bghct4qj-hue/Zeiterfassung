@@ -100,6 +100,7 @@
           h('thead', {}, h('tr', {}, h('th', { class: 'name' }, ''), shifts.map((s) => h('th', {}, Z.dayShort(s.date), h('br'), h('small', {}, st.areas.length > 1 ? s.area : s.start))))),
           h('tbody', {}, active.map((p) => h('tr', {}, h('th', { class: 'name' }, p.name),
             shifts.map((s) => {
+              if (p.areas.length && !p.areas.includes(s.areaId)) return h('td', { class: 'sub', title: 'anderes Team' }, '–');
               const v = (st.avail[s.id] || {})[p.id];
               const nx = v === undefined ? true : v === true ? false : null;
               return h('td', {}, h('button', { class: v === true ? 'y' : v === false ? 'n' : 'o', 'aria-label': `${p.name} ${s.date} ${s.area}`, onclick: Z.act(async () => redraw(await Z.put(`${o()}/availability`, { personId: p.id, shiftId: s.id, ok: nx }))) }, v === true ? '✓' : v === false ? '✗' : '·'));
@@ -115,9 +116,10 @@
       const yes = active.filter((p) => avail[p.id] === true).length;
       const leadOk = !s.lead || !ids.length || ids.some((i) => byId.get(i) && byId.get(i).hanger);
       const save = async (list) => redraw(await Z.put(`${o()}/shifts/${s.id}/assign`, { personIds: list }));
+      const inTeam = (p) => !p.areas.length || p.areas.includes(s.areaId);
       const addSel = h('select', { 'aria-label': 'Person einteilen' }, h('option', { value: '' }, '+ einteilen'),
-        active.filter((p) => !ids.includes(p.id)).sort((a, b) => (avail[b.id] === true) - (avail[a.id] === true))
-          .map((p) => h('option', { value: p.id }, `${p.name}${avail[p.id] === true ? ' ✓' : avail[p.id] === false ? ' ✗' : ''}${limitOf(s, p.id) ? ' ⚠' : ''}`)));
+        active.filter((p) => !ids.includes(p.id)).sort((a, b) => inTeam(b) - inTeam(a) || (avail[b.id] === true) - (avail[a.id] === true))
+          .map((p) => h('option', { value: p.id }, `${p.name}${avail[p.id] === true ? ' ✓' : avail[p.id] === false ? ' ✗' : ''}${limitOf(s, p.id) ? ' ⚠' : ''}${inTeam(p) ? '' : ' (anderes Team)'}`)));
       addSel.addEventListener('change', Z.act(async () => { if (addSel.value) await save([...ids, Number(addSel.value)]); }));
       return h('section', { class: 'card sect day' },
         h('div', { class: 'row spread' },

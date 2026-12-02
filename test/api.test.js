@@ -331,6 +331,39 @@ test('Export: CSV und DATEV LODAS', async () => {
   assert.match(txt, new RegExp(`\\r\\n10;${pnrBen};01\\.${ym.slice(5, 7)}\\.${ym.slice(0, 4)};7,00;1;100;"20";"Zeiterfassung";`));
 });
 
+test('Teams, Ausschluss aus dem Versand, Benachrichtigungs-Auswahl', async () => {
+  const o = `/api/o/${st.org}`; const ym = day(-5).slice(0, 7);
+  // Zweiter Bereich, Ben nur im Hofladen-Team
+  const hof = (await S.call('POST', `${o}/admin/areas`, { name: 'Hofladen' }, admin)).data.areas.find((a) => a.name === 'Hofladen');
+  const wd = new Date(day(3) + 'T12:00:00Z').getUTCDay();
+  await S.call('PATCH', `${o}/admin/areas/${hof.id}`, { templates: [{ weekday: wd, start: '09:00', end: '13:00', need: 1 }] }, admin);
+  const r = await S.call('PATCH', `${o}/admin/members/${st.ben}`, { areas: [hof.id, 999999] }, admin);
+  assert.deepEqual(r.data.people.find((p) => p.id === st.ben).areas, [hof.id]);
+  const me = (await S.call('GET', '/api/me', undefined, st.benTok)).data;
+  assert.deepEqual(me.orgs.find((x) => x.id === st.org).myAreas, [hof.id]);
+  const mine = (await S.call('GET', `${o}/planner/me`, undefined, st.benTok)).data.shifts;
+  assert.ok(mine.every((x) => x.areaId === hof.id || x.assigned), 'nur Schichten des eigenen Teams');
+  // Zusage für eine Markt-Schicht wird beim Planen nicht berücksichtigt
+  const markt = (await S.call('GET', `${o}/planner/state`, undefined, admin)).data.shifts.find((x) => x.areaId === st.markt && x.date > day(0));
+  await S.call('PUT', `${o}/planner/availability`, { personId: st.ben, shiftId: markt.id, ok: true }, admin);
+  const g = (await S.call('POST', `${o}/planner/generate`, {}, admin)).data;
+  assert.ok(!(g.plan[markt.id] || []).includes(st.ben));
+  await S.call('PATCH', `${o}/admin/members/${st.ben}`, { areas: [] }, admin);
+  // Ben nicht an die Lohnbuchhaltung
+  await S.call('PATCH', `${o}/admin/members/${st.ben}`, { noExport: true }, admin);
+  const csv = (await S.call('GET', `${o}/admin/export/csv?month=${ym}`, undefined, admin)).data.toString('utf8');
+  assert.ok(!csv.includes('Ben Muster'));
+  const ov = (await S.call('GET', `${o}/admin/overview?month=${ym}`, undefined, admin)).data;
+  const b = ov.people.find((p) => p.id === st.ben);
+  assert.equal(b.noExport, true); assert.ok(b.totals.netMin > 0, 'Stunden bleiben sichtbar');
+  assert.ok(!require('../lib/mailer').checkMonth(st.org, ym).people.some((p) => p.personId === st.ben));
+  await S.call('PATCH', `${o}/admin/members/${st.ben}`, { noExport: false }, admin);
+  // Benachrichtigungen abwählen
+  assert.equal((await S.call('PUT', '/api/me/push/prefs', { off: ['plan', 'quatsch'] }, st.benTok)).data.off.join(), 'plan');
+  assert.deepEqual((await S.call('GET', '/api/me/push', undefined, st.benTok)).data.off, ['plan']);
+  await S.call('PUT', '/api/me/push/prefs', { off: [] }, st.benTok);
+});
+
 test('Stundenlohn und Minijob-Grenze', async () => {
   const o = `/api/o/${st.org}`;
   assert.equal((await S.call('PATCH', `${o}/admin/members/${st.ben}`, { wage: 'abc' }, admin)).status, 400);

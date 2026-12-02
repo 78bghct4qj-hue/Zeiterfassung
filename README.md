@@ -1,7 +1,7 @@
 # Zeiterfassung
 
 [![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-1.1.0-green.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-1.2.0-green.svg)](CHANGELOG.md)
 ![Node 22.13+](https://img.shields.io/badge/Node-22.13%2B-informational.svg)
 ![Keine Abhängigkeiten](https://img.shields.io/badge/npm--Abh%C3%A4ngigkeiten-0-brightgreen.svg)
 
@@ -9,7 +9,7 @@ Selbst gehostete Zeiterfassung mit Dienstplan für Betriebe mit Aushilfen und Mi
 Entstanden auf einem Bio-Bauernhof (Hofladen und Wochenmarkt) als Ersatz für Kimai/timeCard. Läuft mit Node.js und SQLite,
 ohne ein einziges npm-Paket, in einem Docker-Container.
 
-> **Stand:** Version 1.1 – im Einsatz auf einem Hof, für weitere Betriebe noch jung. Die Oberfläche ist auf Deutsch.
+> **Stand:** Version 1.2 – im Einsatz auf einem Hof, für weitere Betriebe noch jung. Die Oberfläche ist auf Deutsch.
 > Rückmeldungen, Fehlerberichte und Ideen sind ausdrücklich willkommen, siehe [Mitmachen](#mitmachen).
 > Der Autor ist kein Steuer- oder Rechtsberater: Prüfe selbst, ob der Nachweis für deine Pflichten (z. B. MiLoG) genügt.
 > Was sich geändert hat, steht im [Änderungsprotokoll](CHANGELOG.md).
@@ -42,6 +42,7 @@ ohne ein einziges npm-Paket, in einem Docker-Container.
 **Dienstplan**
 - Wiederkehrende Schichten je Bereich (z. B. Mi und Sa 06:30–14:00, 3 Personen) und Einzelschichten
 - Mitarbeiter sagen je Schicht zu, „Plan erstellen“ verteilt fair und ohne Überschneidungen
+- Teams: wer in welchem Bereich arbeitet – sieht nur dessen Schichten und wird nur dort eingeteilt
 - Merkmal für Schichtleitung (z. B. Hänger-Fahrer), früherer Beginn für alle, die am Betrieb starten
 - Plan als Text für WhatsApp, vergangene Schichten mit einem Tipp als Arbeitszeit buchen
 
@@ -53,10 +54,12 @@ ohne ein einziges npm-Paket, in einem Docker-Container.
 **Nachweis und Lohnbuchhaltung**
 - Ein PDF je Person und Monat (§ 17 MiLoG), per Mail an die Lohnbuchhaltung – auf Wunsch automatisch
 - CSV (Summen und Buchungen) und Importdatei für **DATEV LODAS**
+- Personen wie Inhaber oder Familie lassen sich aus Versand und Export ausnehmen
 - Monat nach dem Versand für Mitarbeiter gesperrt, unveränderliches Änderungsprotokoll, Aufbewahrung ≥ 24 Monate
 
 **Benachrichtigungen** (Web-Push, Ende-zu-Ende verschlüsselt)
 - Neue Einteilung · Schicht begonnen, aber nicht eingestempelt · vergessen auszustempeln · Minijob-Grenze (an die Verwaltung)
+- Jeder wählt selbst, welche davon er bekommt
 
 **Organisation**
 - Mehrere Firmen mit Umschalter, private Zeiterfassung nur für den Inhaber
@@ -93,7 +96,7 @@ Installation als App, Offline-Betrieb, NFC und Benachrichtigungen funktionieren 
 ```bash
 cd zeiterfassung
 cp -a data data-backup-$(date +%F)     # vorher sichern
-git pull                                # oder einen bestimmten Stand: git fetch --tags && git checkout v1.1.0
+git pull                                # oder einen bestimmten Stand: git fetch --tags && git checkout v1.2.0
 docker compose up -d --build
 ```
 
@@ -110,7 +113,8 @@ Weitere Bereiche (z. B. Hofladen) danach unter Einstellungen → Bereiche und Sc
    Passwort, Absender → „Verbindung testen“. Das Passwort wird verschlüsselt gespeichert.
 2. **Einstellungen → Versand an die Lohnbuchhaltung:** Empfänger, Mailkonto, Versandart, Versandtag, „automatisch senden“.
 3. **Team:** Mitarbeiter mit dem Namen anlegen, wie er in Pocket ID steht – beim ersten Login wird darüber zugeordnet.
-   Optional Stundenlohn, Minijob, Personalnummer, „Hänger-Fahrer“ / „Startet am Betrieb“. „Mich selbst als Mitarbeiter
+   Optional Teams (Bereiche), Stundenlohn, Minijob, Personalnummer, „Hänger-Fahrer“ / „Startet am Betrieb“,
+   „Nicht an die Lohnbuchhaltung“. „Mich selbst als Mitarbeiter
    eintragen“, wenn du auch selbst stempelst.
 4. **Einstellungen → Bereiche und Schichten:** Bereiche anlegen (z. B. Hofladen, Markt) und je Bereich die wiederkehrenden
    Schichten eintragen (Wochentag, Beginn, Ende, Personen). Unter „NFC-Tag zum Stempeln“ steht der Link für den Tag.
