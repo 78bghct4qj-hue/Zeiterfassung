@@ -170,8 +170,31 @@
     }));
   }
 
+  /* ---------- Benachrichtigungen ---------- */
+  function pushCard() {
+    const box = h('section', { class: 'card sect' }, h('h3', {}, 'Benachrichtigungen'));
+    const draw = async () => {
+      const ok = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+      const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+      const intro = h('p', { class: 'sub small' }, 'Erinnert dich an neue Einteilungen, an Schichten, zu denen du noch nicht eingestempelt bist, und ans Ausstempeln. Admins erfahren, wenn jemand über die Minijob-Grenze kommt.');
+      if (!ok) { Z.mount(box, h('h3', {}, 'Benachrichtigungen'), intro, h('div', { class: 'note small' }, ios && !Z.standalone() ? 'Auf dem iPhone gehen Benachrichtigungen nur in der installierten App (ab iOS 16.4): erst „App installieren“, dann hier einschalten.' : 'Dieser Browser kann keine Benachrichtigungen empfangen.')); return; }
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      const on = !!sub && Notification.permission === 'granted';
+      Z.mount(box, h('h3', {}, 'Benachrichtigungen'), intro,
+        Notification.permission === 'denied' ? h('div', { class: 'warnbox small' }, 'Benachrichtigungen sind für diese Seite blockiert. Erlaube sie in den Browser- bzw. App-Einstellungen und lade die Seite neu.') : null,
+        on ? h('div', { class: 'okbox small' }, 'Auf diesem Gerät eingeschaltet.') : null,
+        h('div', { class: 'row' },
+          on ? h('button', { class: 'btn ghost', onclick: Z.act(async () => { await Z.post('/api/me/push/test'); Z.toast('Test gesendet – kommt in ein paar Sekunden.'); }) }, 'Test senden') : null,
+          on ? h('button', { class: 'btn link', onclick: Z.act(async () => { await Z.api('DELETE', '/api/me/push?endpoint=' + encodeURIComponent(sub.endpoint)); await sub.unsubscribe(); draw(); }) }, 'Ausschalten')
+            : h('button', { class: 'btn', disabled: Notification.permission === 'denied', onclick: Z.act(async () => { await Z.enablePush(); Z.toast('Benachrichtigungen eingeschaltet'); draw(); }) }, 'Einschalten')));
+    };
+    draw().catch((e) => Z.mount(box, h('h3', {}, 'Benachrichtigungen'), h('div', { class: 'note small' }, e.message)));
+    return box;
+  }
+
   /* ---------- Mein Konto ---------- */
-  Z.section({ key: 'konto', group: 'konto', label: 'Anmeldung und Passwort', hint: () => Z.me.person.name, show: () => true, async render(inner) {
+  Z.section({ key: 'konto', group: 'konto', label: 'Anmeldung, Benachrichtigungen', hint: () => Z.me.person.name, show: () => true, async render(inner) {
     const me = Z.me.person;
     const cur = h('input', { type: 'password', autocomplete: 'current-password', required: true });
     const nw = h('input', { type: 'password', autocomplete: 'new-password', minlength: 10, required: true });
@@ -186,6 +209,7 @@
       }) }, h('h3', {}, 'Passwort ändern'),
       h('div', { class: 'grid2' }, h('label', { class: 'field' }, 'Aktuelles Passwort', cur), h('label', { class: 'field' }, 'Neues Passwort (mind. 10 Zeichen)', nw)),
       h('button', { class: 'btn save', type: 'submit' }, 'Ändern')) : null,
+      pushCard(),
       h('section', { class: 'card sect' }, h('h3', {}, 'Auf diesem Gerät'),
         Z.standalone() ? h('p', { class: 'sub small' }, 'Die App ist installiert.') : h('p', { class: 'sub small' }, 'Lege die Zeiterfassung als App auf den Startbildschirm. Sie öffnet sich dann ohne Browserleiste.'),
         h('div', { class: 'row' }, Z.installButton(),

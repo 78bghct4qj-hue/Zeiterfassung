@@ -208,6 +208,25 @@
     } }, 'App installieren');
   };
 
+  /** Push einschalten: Erlaubnis holen, beim Benachrichtigungsdienst anmelden, beim Server hinterlegen. */
+  Z.enablePush = async function () {
+    if (await Notification.requestPermission() !== 'granted') throw new Error('Benachrichtigungen wurden nicht erlaubt.');
+    const { publicKey } = await Z.get('/api/me/push');
+    const reg = await navigator.serviceWorker.ready;
+    const key = Uint8Array.from(atob(publicKey.replace(/-/g, '+').replace(/_/g, '/')), (ch) => ch.charCodeAt(0));
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    await Z.post('/api/me/push', { subscription: sub.toJSON() });
+  };
+  /** Einmaliger Hinweis in der installierten App, Benachrichtigungen einzuschalten. */
+  Z.pushHint = function () {
+    if (!Z.standalone() || !('PushManager' in window) || !('Notification' in window) || Notification.permission !== 'default' || LS.get('ze_push_hidden')) return null;
+    const box = h('div', { class: 'note row spread install-hint' },
+      h('span', { class: 'small' }, 'Erinnerungen ans Stempeln und an neue Schichten bekommen?'),
+      h('span', { class: 'row' }, h('button', { class: 'btn small', type: 'button', onclick: Z.act(async () => { await Z.enablePush(); box.remove(); Z.toast('Benachrichtigungen eingeschaltet'); }) }, 'Einschalten'),
+        h('button', { class: 'btn link', type: 'button', onclick: () => { LS.set('ze_push_hidden', '1'); box.remove(); } }, 'Nein danke')));
+    return box;
+  };
+
   /** Hinweis oben auf dem Handy, solange die App nicht installiert ist. Lässt sich ausblenden. */
   Z.installHint = function () {
     const mobile = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
@@ -324,7 +343,7 @@
     if (!o && tab !== 'einstellungen') return;
     const view = Z.views[tab];
     const notice = !o ? h('div', { class: 'note' }, 'Für dich ist noch keine Firma freigeschaltet. Bitte melde dich bei der Betriebsleitung – oder lege unter „Mein Konto“ eine private Zeiterfassung an.') : null;
-    const hint = tab === 'zeit' || !o ? Z.installHint() : null;
+    const hint = tab === 'zeit' || !o ? Z.installHint() || Z.pushHint() : null;
     const off = Z.offline || navigator.onLine === false || Z.queue().length
       ? h('div', { class: 'warnbox small' }, Z.queue().length ? `Ohne Netz: ${Z.queue().length} Stempel gespeichert – werden automatisch gesendet, sobald wieder Netz da ist.` : 'Ohne Netz – Anzeige vom letzten Stand. Stempeln geht trotzdem.') : null;
     Promise.resolve(view(body, sub)).then(() => { if (notice) body.prepend(notice); if (hint) body.prepend(hint); if (off) body.prepend(off); })

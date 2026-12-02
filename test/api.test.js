@@ -268,6 +268,43 @@ test('Offline-Stempel: nachgereicht, gekennzeichnet, doppelt gesendet, Grenzen',
   await S.call('DELETE', `${o}/entries/${a.data.entry.id}`, undefined, st.annaTok);
 });
 
+test('Push: Abo, verschlüsselte Nachricht, Hinweis bei neuer Einteilung', async () => {
+  const crypto = require('node:crypto');
+  const PUSH = require('../lib/push'); const N = require('../lib/notify');
+  const ua = crypto.createECDH('prime256v1'); ua.generateKeys(); const auth = crypto.randomBytes(16);
+  const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/test123', keys: { p256dh: ua.getPublicKey().toString('base64url'), auth: auth.toString('base64url') } };
+  const got = [];
+  PUSH._setSender(async (url, opts) => { got.push({ url, opts }); return { status: 201 }; });
+  const decrypt = (body) => {
+    const salt = body.subarray(0, 16); const idlen = body[20]; const as = body.subarray(21, 21 + idlen); const ct = body.subarray(21 + idlen);
+    const ikm = Buffer.from(crypto.hkdfSync('sha256', ua.computeSecret(as), auth, Buffer.concat([Buffer.from('WebPush: info\0'), ua.getPublicKey(), as]), 32));
+    const cek = Buffer.from(crypto.hkdfSync('sha256', ikm, salt, Buffer.from('Content-Encoding: aes128gcm\0'), 16));
+    const nonce = Buffer.from(crypto.hkdfSync('sha256', ikm, salt, Buffer.from('Content-Encoding: nonce\0'), 12));
+    const d = crypto.createDecipheriv('aes-128-gcm', cek, nonce); d.setAuthTag(ct.subarray(ct.length - 16));
+    const plain = Buffer.concat([d.update(ct.subarray(0, ct.length - 16)), d.final()]);
+    return JSON.parse(plain.subarray(0, plain.length - 1).toString());
+  };
+  assert.equal((await S.call('POST', '/api/me/push', { subscription: { ...sub, endpoint: 'https://evil.example/x' } }, st.benTok)).status, 400);
+  assert.equal((await S.call('POST', '/api/me/push', { subscription: sub }, st.benTok)).data.devices, 1);
+  assert.equal((await S.call('POST', '/api/me/push/test', {}, st.benTok)).data.sent, 1);
+  assert.match(got[0].opts.headers.Authorization, /^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=[\w-]{87}$/);
+  assert.equal(decrypt(got[0].opts.body).body, 'Benachrichtigungen funktionieren.');
+  // Erster Lauf merkt sich den Bestand, erst neue Einteilungen werden gemeldet
+  await N.tick();
+  const plan = (await S.call('GET', `/api/o/${st.org}/planner/state`, undefined, admin)).data;
+  const free = plan.shifts.find((x) => !(plan.plan[x.id] || []).includes(st.ben));
+  await S.call('PUT', `/api/o/${st.org}/planner/shifts/${free.id}/assign`, { personIds: [st.ben] }, admin);
+  got.length = 0;
+  const r = await N.tick();
+  assert.ok(r.sent >= 1, JSON.stringify(r));
+  assert.equal(decrypt(got[0].opts.body).title, 'Neu im Dienstplan');
+  got.length = 0; await N.tick(); assert.equal(got.length, 0); // nur einmal
+  // Abgelaufenes Abo wird entfernt
+  PUSH._setSender(async () => ({ status: 410 }));
+  await S.call('POST', '/api/me/push/test', {}, st.benTok);
+  assert.equal((await S.call('GET', '/api/me/push', undefined, st.benTok)).data.devices, 0);
+});
+
 test('Stundenlohn und Minijob-Grenze', async () => {
   const o = `/api/o/${st.org}`;
   assert.equal((await S.call('PATCH', `${o}/admin/members/${st.ben}`, { wage: 'abc' }, admin)).status, 400);

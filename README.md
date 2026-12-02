@@ -8,7 +8,7 @@ privater Bereich (nur der Inhaber) · ein PDF pro Mitarbeiter und Monat, per Mai
 Bereiche (z. B. Hofladen, Markt) · Dienstplan mit wiederkehrenden Schichten, Zusagen und fairer Einteilung (Plan → Arbeitszeit) ·
 Stundenlohn und Warnung vor der Minijob-Verdienstgrenze (auch schon beim Einteilen) · nur lesende Kimai-Anbindung · SMTP-Anmeldung in der App ·
 Anmeldung über Pocket ID (OIDC) oder Passwort · installierbar als App (PWA) · stempeln ohne Netz (wird nachgereicht) ·
-stempeln per NFC-Tag je Bereich ·
+stempeln per NFC-Tag je Bereich · Push-Erinnerungen (neue Einteilung, nicht eingestempelt, vergessen auszustempeln, Minijob-Grenze) ·
 unveränderliches Änderungsprotokoll · Aufbewahrung ≥ 24 Monate (MiLoG).
 
 > **Stand:** Frühe Version, im Einsatz auf einem einzelnen Hof. Die Oberfläche ist auf Deutsch. Rückmeldungen, Fehlerberichte
@@ -77,7 +77,10 @@ alte Links führen zur Anmeldeseite.
    (in Chrome auf Android direkt aus der App, sonst z. B. mit „NFC Tools“). Antippen stempelt ein, aus oder wechselt den Bereich.
 8. **Ohne Netz:** Die App merkt sich Stempel mit der echten Uhrzeit und reicht sie nach (höchstens 48 Stunden).
    Im Nachweis stehen sie als „offline gest.“, im Protokoll als „Offline eingestempelt/ausgestempelt“.
-9. **Privat:** Einstellungen → Private Zeiterfassung. Nur für den Inhaber sichtbar.
+9. **Benachrichtigungen:** jeder schaltet sie unter Einstellungen → Anmeldung, Benachrichtigungen auf seinem Gerät ein
+   (iPhone: nur in der installierten App, ab iOS 16.4). Der Server braucht dafür ausgehend HTTPS zu den Push-Diensten
+   von Google, Apple und Mozilla; die Nachrichten sind Ende-zu-Ende verschlüsselt.
+10. **Privat:** Einstellungen → Private Zeiterfassung. Nur für den Inhaber sichtbar.
 
 ## Anmeldung über Pocket ID
 

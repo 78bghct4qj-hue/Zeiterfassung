@@ -11,6 +11,7 @@ const api = require('./lib/api');
 const P = require('./lib/planner');
 const M = require('./lib/mailer');
 const K = require('./lib/kimai');
+const N = require('./lib/notify');
 const LOGO = require('./lib/logo');
 const { seedDefaultRules } = require('./lib/breaks');
 
@@ -117,7 +118,7 @@ if (require.main === module) {
   server.listen(PORT, () => console.log(`Zeiterfassung läuft auf Port ${PORT}`));
   housekeeping();
   setInterval(housekeeping, 6 * 3600 * 1000).unref();
-  setInterval(() => { M.autoSendTick().catch((e) => console.error('Versand:', e.message)); K.tick().catch(() => {}); }, 5 * 60 * 1000).unref();
+  setInterval(() => { M.autoSendTick().catch((e) => console.error('Versand:', e.message)); K.tick().catch(() => {}); N.tick().catch((e) => console.error('Hinweise:', e.message)); }, 5 * 60 * 1000).unref();
   setTimeout(() => { M.autoSendTick().catch(() => {}); K.tick().catch(() => {}); }, 15000).unref();
 }
 
