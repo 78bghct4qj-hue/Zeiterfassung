@@ -250,6 +250,24 @@ test('Dienstplan: Bereich, wiederkehrende Schicht, Zusage, Plan, Übernahme', as
   assert.equal((await S.call('POST', `${o}/time/start`, { areaId: 424242 }, st.benTok)).status, 400);
 });
 
+test('Offline-Stempel: nachgereicht, gekennzeichnet, doppelt gesendet, Grenzen', async () => {
+  const o = `/api/o/${st.org}/time`;
+  const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
+  assert.equal((await S.call('POST', `${o}/start`, { at: new Date(Date.now() + 10 * 60000).toISOString() }, st.annaTok)).status, 400);
+  assert.equal((await S.call('POST', `${o}/start`, { at: ago(60 * 49) }, st.annaTok)).status, 400);
+  const at = ago(90);
+  const a = await S.call('POST', `${o}/start`, { at, areaId: st.markt }, st.annaTok);
+  assert.equal(a.status, 200, JSON.stringify(a.data)); assert.equal(a.data.entry.source, 'offline');
+  // Antwort ging verloren, die App sendet erneut: keine zweite Buchung
+  const again = await S.call('POST', `${o}/start`, { at, areaId: st.markt }, st.annaTok);
+  assert.equal(again.status, 200); assert.equal(again.data.entry.id, a.data.entry.id);
+  const end = ago(30);
+  const b = await S.call('POST', `${o}/stop`, { at: end }, st.annaTok);
+  assert.equal(b.status, 200, JSON.stringify(b.data)); assert.equal(b.data.entry.netMin, 60);
+  assert.equal((await S.call('POST', `${o}/stop`, { at: end }, st.annaTok)).data.entry.id, a.data.entry.id);
+  await S.call('DELETE', `${o}/entries/${a.data.entry.id}`, undefined, st.annaTok);
+});
+
 test('Stundenlohn und Minijob-Grenze', async () => {
   const o = `/api/o/${st.org}`;
   assert.equal((await S.call('PATCH', `${o}/admin/members/${st.ben}`, { wage: 'abc' }, admin)).status, 400);

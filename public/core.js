@@ -78,7 +78,7 @@
     const opt = { method, headers: { ...HDR }, credentials: 'same-origin' };
     if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
     let res;
-    try { res = await fetch(url, opt); } catch (e) { throw new Error('Keine Verbindung zum Server.'); }
+    try { res = await fetch(url, opt); } catch (e) { const err = new Error('Keine Verbindung zum Server.'); err.offline = true; throw err; }
     const text = await res.text();
     let data = null;
     try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
@@ -127,6 +127,59 @@
     set: (k, v) => { try { window[area].setItem(k, v); } catch (e) { /* ignore */ } },
   });
   const SS = store('sessionStorage'); const LS = store('localStorage');
+  Z.LS = LS; Z.SS = SS;
+  const getJ = (k, d) => { try { return JSON.parse(LS.get(k)) || d; } catch (e) { return d; } };
+  const setJ = (k, v) => LS.set(k, JSON.stringify(v));
+
+  /* ---------- Ohne Netz: Anzeige merken, Stempel sammeln und später senden ----------
+   * Jeder Stempel geht zuerst in die Warteschlange und wird sofort gesendet. Klappt das nicht, bleibt er mit der
+   * echten Uhrzeit liegen und wird nachgereicht; der Server kennzeichnet ihn dann als „offline gestempelt“. */
+  Z.cacheGet = (k) => getJ('ze_c_' + k, null);
+  Z.cachePut = (k, v) => setJ('ze_c_' + k, { at: new Date().toISOString(), v });
+  Z.queue = () => getJ('ze_queue', []);
+  const saveQueue = (q) => setJ('ze_queue', q);
+  Z.forget = () => { try { Object.keys(localStorage).filter((k) => k.startsWith('ze_c_') || k === 'ze_queue' || k === 'ze_me').forEach((k) => localStorage.removeItem(k)); } catch (e) { /* egal */ } };
+  let flushing = null; const failedNow = new Map();
+  Z.flush = function () {
+    if (flushing) return flushing;
+    flushing = (async () => {
+      let sent = 0;
+      for (;;) {
+        const q = Z.queue(); const it = q[0]; if (!it) break;
+        const late = it.failed || Date.now() - Date.parse(it.at) > 60000;
+        try {
+          await Z.post(`/api/o/${it.org}/time/${it.act}`, { areaId: it.areaId, ...(late ? { at: it.at } : {}) });
+          sent++;
+        } catch (e) {
+          if (e.offline || e.status === 401) { if (e.offline) saveQueue(Z.queue().map((x) => (x.id === it.id ? { ...x, failed: true } : x))); break; }
+          if (late) { const errs = getJ('ze_queue_err', []); errs.push({ ...it, error: e.message }); setJ('ze_queue_err', errs.slice(-10)); }
+          if (late) Z.toast(`Offline-Stempel von ${Z.stamp(it.at)} nicht angenommen: ${e.message}`, true);
+          else failedNow.set(it.id, e.message);
+        }
+        saveQueue(Z.queue().filter((x) => x.id !== it.id));
+      }
+      return sent;
+    })().finally(() => { flushing = null; });
+    return flushing;
+  };
+  /** Ein- oder Ausstempeln (act: 'start' | 'stop'). Rückgabe: { sent, offline } */
+  Z.stampNow = async function (act, areaId) {
+    const it = { id: Math.random().toString(36).slice(2), org: Z.orgId, act, at: new Date().toISOString(), areaId: areaId || null };
+    saveQueue(Z.queue().concat(it));
+    await Z.flush();
+    const err = failedNow.get(it.id); failedNow.delete(it.id);
+    if (err) throw new Error(err);
+    return { offline: Z.queue().some((x) => x.id === it.id) };
+  };
+  Z.queueErrors = () => getJ('ze_queue_err', []);
+  Z.clearQueueErrors = () => LS.set('ze_queue_err', '[]');
+  window.addEventListener('online', async () => {
+    if (!Z.me) return;
+    if (Z.offline) { try { await Z.refreshMe(); Z.offline = false; } catch (e) { return; } }
+    const n = await Z.flush(); if (n) Z.toast(`${n} Offline-Stempel gesendet`);
+    Z.render();
+  });
+  setInterval(() => { if (Z.me && Z.queue().length && navigator.onLine !== false) Z.flush().then((n) => { if (n) Z.render(); }); }, 60000);
 
   /* ---------- Logo und Favicon der aktuellen Firma ---------- */
   Z.setBrand = function (b) {
@@ -224,13 +277,27 @@
   }
   Z.switchOrg = (id) => { Z.orgId = id; SS.set('ze_org', id); Z.start(); };
   Z.refreshMe = async () => { Z.me = await Z.get('/api/me'); pickOrg(); };
+  const rememberMe = () => { if (Z.me) setJ('ze_me', Z.me); };
 
   Z.start = function () {
+    rememberMe();
     pickOrg();
     Z.month = Z.month || Z.me.today.slice(0, 7);
     if (location.pathname !== '/') history.replaceState(null, '', '/' + location.hash);
     const tabs = Z.tabs();
     if (!tabs.some((t) => t[0] === route().tab)) { history.replaceState(null, '', '#' + tabs[0][0]); }
+    const nfc = Number(SS.get('ze_nfc'));
+    if (nfc) {
+      SS.set('ze_nfc', '');
+      const org = Z.me.orgs.find((x) => (x.areas || []).some((a) => a.id === nfc));
+      if (org && org.id !== Z.orgId) { Z.orgId = org.id; SS.set('ze_org', org.id); }
+      history.replaceState(null, '', '#zeit');
+      Z.render();
+      if (org && Z.nfcStamp) setTimeout(() => Z.nfcStamp(nfc), 50);
+      else if (!org) Z.toast('Dieser NFC-Tag gehört zu keinem deiner Bereiche.', true);
+      return;
+    }
+    if (Z.queue().length) Z.flush().then((n) => { if (n) { Z.toast(`${n} Offline-Stempel gesendet`); Z.render(); } });
     Z.render();
   };
 
@@ -258,7 +325,9 @@
     const view = Z.views[tab];
     const notice = !o ? h('div', { class: 'note' }, 'Für dich ist noch keine Firma freigeschaltet. Bitte melde dich bei der Betriebsleitung – oder lege unter „Mein Konto“ eine private Zeiterfassung an.') : null;
     const hint = tab === 'zeit' || !o ? Z.installHint() : null;
-    Promise.resolve(view(body, sub)).then(() => { if (notice) body.prepend(notice); if (hint) body.prepend(hint); })
+    const off = Z.offline || navigator.onLine === false || Z.queue().length
+      ? h('div', { class: 'warnbox small' }, Z.queue().length ? `Ohne Netz: ${Z.queue().length} Stempel gespeichert – werden automatisch gesendet, sobald wieder Netz da ist.` : 'Ohne Netz – Anzeige vom letzten Stand. Stempeln geht trotzdem.') : null;
+    Promise.resolve(view(body, sub)).then(() => { if (notice) body.prepend(notice); if (hint) body.prepend(hint); if (off) body.prepend(off); })
       .catch((e) => Z.mount(body, h('div', { class: 'badbox' }, e.message)));
   };
 
@@ -266,7 +335,12 @@
   window.addEventListener('DOMContentLoaded', async () => {
     const q = new URLSearchParams(location.search);
     if (q.has('anmeldung')) { Z.loginMsg = q.get('anmeldung'); history.replaceState(null, '', '/'); }
+    if (q.has('stempel')) { SS.set('ze_nfc', q.get('stempel')); history.replaceState(null, '', '/'); }
     if (Z.loginMsg) { Z.showLogin(); return; }
-    try { Z.me = await Z.get('/api/me'); Z.start(); } catch (e) { if (e.status !== 401) Z.mount(root(), h('div', { class: 'badbox' }, e.message)); }
+    try { Z.me = await Z.get('/api/me'); Z.offline = false; Z.start(); } catch (e) {
+      const cached = getJ('ze_me', null);
+      if (e.offline && cached) { Z.me = cached; Z.offline = true; Z.start(); return; }
+      if (e.status !== 401) Z.mount(root(), h('div', { class: 'badbox' }, e.message));
+    }
   });
 })();

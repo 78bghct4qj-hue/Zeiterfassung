@@ -189,7 +189,7 @@
       h('section', { class: 'card sect' }, h('h3', {}, 'Auf diesem Gerät'),
         Z.standalone() ? h('p', { class: 'sub small' }, 'Die App ist installiert.') : h('p', { class: 'sub small' }, 'Lege die Zeiterfassung als App auf den Startbildschirm. Sie öffnet sich dann ohne Browserleiste.'),
         h('div', { class: 'row' }, Z.installButton(),
-          h('button', { class: 'btn ghost', onclick: Z.act(async () => { await Z.post('/api/logout'); Z.me = null; history.replaceState(null, '', '/'); Z.showLogin(); }) }, 'Abmelden'))));
+          h('button', { class: 'btn ghost', onclick: Z.act(async () => { await Z.post('/api/logout'); Z.forget(); Z.me = null; history.replaceState(null, '', '/'); Z.showLogin(); }) }, 'Abmelden'))));
   } });
 
   Z.section({ key: 'privat', group: 'konto', label: 'Private Zeiterfassung', hint: 'eigene Nachweise, z. B. für einen Nebenjob', show: () => true, async render(inner) {

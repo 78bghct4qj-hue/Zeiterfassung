@@ -30,6 +30,7 @@ a{color:var(--accent)}
 .warn{color:var(--warn)}
 .bad-text{color:var(--bad)}
 h4{font-size:.95rem;margin:8px 0 0}
+code.wrap{word-break:break-all;background:var(--hover);padding:6px 8px;border-radius:var(--r);display:block}
 .area-card .tpl-list{display:flex;flex-direction:column;gap:6px}
 .mono{font-family:var(--mono);font-size:.78rem}
 

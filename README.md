@@ -7,7 +7,8 @@ Entstanden auf einem Bio-Bauernhof als Ersatz für Kimai/timeCard, gebaut für M
 privater Bereich (nur der Inhaber) · ein PDF pro Mitarbeiter und Monat, per Mail an die Lohnbuchhaltung (auf Wunsch automatisch) ·
 Bereiche (z. B. Hofladen, Markt) · Dienstplan mit wiederkehrenden Schichten, Zusagen und fairer Einteilung (Plan → Arbeitszeit) ·
 Stundenlohn und Warnung vor der Minijob-Verdienstgrenze (auch schon beim Einteilen) · nur lesende Kimai-Anbindung · SMTP-Anmeldung in der App ·
-Anmeldung über Pocket ID (OIDC) oder Passwort · installierbar als App (PWA) ·
+Anmeldung über Pocket ID (OIDC) oder Passwort · installierbar als App (PWA) · stempeln ohne Netz (wird nachgereicht) ·
+stempeln per NFC-Tag je Bereich ·
 unveränderliches Änderungsprotokoll · Aufbewahrung ≥ 24 Monate (MiLoG).
 
 > **Stand:** Frühe Version, im Einsatz auf einem einzelnen Hof. Die Oberfläche ist auf Deutsch. Rückmeldungen, Fehlerberichte
@@ -72,7 +73,11 @@ alte Links führen zur Anmeldeseite.
 6. **Lohn:** im Team den Stundenlohn eintragen (freiwillig). Die App zeigt den Verdienst und warnt vor der
    Minijob-Grenze (Mindestlohn × 130 ÷ 3; 2026: 603 €). Den Mindestlohn je Jahr pflegt der Betreiber unter Einstellungen.
    Verbindlich prüft weiterhin die Lohnbuchhaltung – Zuschläge und Minijobs bei anderen Arbeitgebern kennt die App nicht.
-7. **Privat:** Einstellungen → Private Zeiterfassung. Nur für den Inhaber sichtbar.
+7. **NFC-Tags:** unter Einstellungen → Bereiche und Schichten → „NFC-Tag zum Stempeln“ den Link auf einen Tag schreiben
+   (in Chrome auf Android direkt aus der App, sonst z. B. mit „NFC Tools“). Antippen stempelt ein, aus oder wechselt den Bereich.
+8. **Ohne Netz:** Die App merkt sich Stempel mit der echten Uhrzeit und reicht sie nach (höchstens 48 Stunden).
+   Im Nachweis stehen sie als „offline gest.“, im Protokoll als „Offline eingestempelt/ausgestempelt“.
+9. **Privat:** Einstellungen → Private Zeiterfassung. Nur für den Inhaber sichtbar.
 
 ## Anmeldung über Pocket ID
 

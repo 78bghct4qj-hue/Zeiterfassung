@@ -2,7 +2,7 @@
 /* Zeit: Stempeln, Monatsliste, Nachtragen – für sich selbst und (Verwaltung) für andere Personen. */
 (function () {
   const { h } = Z;
-  const SRC = { live: 'gestempelt', nachtrag: 'nachgetragen', plan: 'aus Dienstplan', admin: 'durch Verwaltung', kimai: 'Kimai' };
+  const SRC = { live: 'gestempelt', offline: 'offline gestempelt', nachtrag: 'nachgetragen', plan: 'aus Dienstplan', admin: 'durch Verwaltung', kimai: 'Kimai' };
   const base = () => `/api/o/${Z.orgId}/time`;
 
   const areas = () => (Z.org() && Z.org().areas) || [];
@@ -23,6 +23,64 @@
       areas().map((a) => h('option', { value: a.id, selected: a.id === cur }, a.name))));
   }
 
+  /* ---------- Ohne Netz ---------- */
+  const cacheKey = () => `state_${Z.orgId}_${Z.month}`;
+  async function loadState(url, own) {
+    try {
+      const st = await Z.get(url);
+      if (own) Z.cachePut(cacheKey(), st);
+      return st;
+    } catch (e) {
+      const c = own && e.offline ? Z.cacheGet(cacheKey()) : null;
+      if (!c) throw e.offline ? new Error('Ohne Netz und für diesen Monat ist noch nichts gespeichert. Stempeln geht trotzdem über „Zeit“ im aktuellen Monat.') : e;
+      return { ...c.v, cachedAt: c.at };
+    }
+  }
+  /** Noch nicht gesendete Stempel in die Anzeige einrechnen. */
+  function withQueue(st) {
+    const q = Z.queue().filter((x) => x.org === Z.orgId);
+    if (!q.length) return st;
+    const last = q[q.length - 1]; const d = new Date(last.at);
+    const pad = (n) => String(n).padStart(2, '0');
+    return { ...st, running: last.act === 'start'
+      ? { start: `${pad(d.getHours())}:${pad(d.getMinutes())}`, date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, areaId: last.areaId, pending: true }
+      : null };
+  }
+  const runningSince = (run) => (Date.now() - new Date(`${run.date}T${run.start}:00`).getTime()) / 60000;
+
+  /** Ergebnis groß anzeigen (NFC: das Handy liegt meist gerade in der Hand). */
+  function result(title, line, offline) {
+    Z.dialog(title, (close) => [h('p', { class: 'clock' }, Z.nowHM()), line ? h('p', {}, line) : null,
+      offline ? h('div', { class: 'warnbox small' }, 'Ohne Netz gespeichert – wird automatisch gesendet, sobald wieder Netz da ist.') : null,
+      h('button', { class: 'btn big', type: 'button', onclick: close }, 'OK')]);
+  }
+
+  /** Stempeln per NFC-Tag (Link ?stempel=<Bereich>): ein-, aus- oder in einen anderen Bereich wechseln. */
+  Z.nfcStamp = async function (areaId) {
+    try {
+      Z.month = Z.me.today.slice(0, 7);
+      let st;
+      try { st = await loadState(`${base()}/state?month=${Z.month}`, true); } catch (e) { st = { running: null }; }
+      const run = withQueue(st).running; const name = Z.areaName(areaId);
+      if (run && run.areaId && run.areaId !== areaId) {
+        rememberArea(areaId);
+        if (runningSince(run) < 5 && !run.pending) { // gerade erst eingestempelt: nur den Bereich korrigieren
+          await Z.post(`${base()}/running-area`, { areaId });
+          result('Bereich geändert', `Du bist jetzt bei ${name} eingestempelt (seit ${run.start} Uhr).`);
+          Z.render(); return;
+        }
+        await Z.stampNow('stop'); const r = await Z.stampNow('start', areaId);
+        result('Bereich gewechselt', `${Z.areaName(run.areaId)} beendet, ${name} begonnen.`, r.offline);
+      } else if (run) {
+        if (runningSince(run) < 2 && !Z.confirm('Du hast gerade erst eingestempelt. Trotzdem ausstempeln?')) return;
+        const r = await Z.stampNow('stop'); result('Ausgestempelt', name ? `${name} – bis zum nächsten Mal!` : '', r.offline);
+      } else {
+        const r = await Z.stampNow('start', areaId); rememberArea(areaId); result('Eingestempelt', name, r.offline);
+      }
+    } catch (e) { Z.toast(e.message, true); }
+    Z.render();
+  };
+
   /* ---------- Stempeln ---------- */
   function clockCard(st, reload) {
     const clock = h('div', { class: 'clock' }, Z.nowHM());
@@ -33,7 +91,8 @@
     let area = defaultArea(st);
     const startBtn = h('button', { class: 'btn big', onclick: Z.act(async () => {
       if (areas().length && !area) { Z.toast('Bitte zuerst den Bereich wählen.', true); return; }
-      rememberArea(area); await Z.post(`${base()}/start`, { areaId: area }); reload();
+      rememberArea(area); const r = await Z.stampNow('start', area);
+      Z.toast(r.offline ? 'Ohne Netz gespeichert – wird nachgereicht.' : 'Eingestempelt'); reload();
     }) }, 'Arbeit beginnen');
     const picker = !run && areas().length > 1 ? h('div', { class: 'areas', role: 'group', 'aria-label': 'Bereich' }, areas().map((a) => h('button', { type: 'button', 'aria-pressed': a.id === area ? 'true' : 'false',
       onclick: (ev) => { area = a.id; ev.currentTarget.parentNode.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === ev.currentTarget ? 'true' : 'false')); } }, a.name))) : null;
@@ -45,10 +104,10 @@
           h('div', {}, h('span', { class: 'sub' }, thisMonth ? 'Diesen Monat' : Z.monthName(Z.month)), h('b', {}, Z.hm(st.totals.netMin) + ' h')),
           e ? h('div', { title: e.text }, h('span', { class: 'sub' }, e.limit ? 'Verdienst / Grenze' : 'Verdienst'), h('b', { class: e.level === 'over' ? 'bad-text' : e.level === 'warn' ? 'warn' : '' }, Z.euro(e.cents).replace(',00', ''), e.limit ? h('small', { class: 'sub' }, ' / ' + Z.euro(e.limit).replace(',00', '')) : null)) : null)),
       e && e.level !== 'ok' && e.level !== 'none' ? h('div', { class: e.level === 'over' ? 'badbox small' : 'warnbox small' }, e.text) : null,
-      run ? h('p', { class: 'okbox' }, `Läuft seit ${run.start} Uhr${run.date !== Z.me.today ? ' (' + Z.dateDE(run.date) + ')' : ''}${run.areaId ? ' · ' + Z.areaName(run.areaId) : ''}`) : null,
+      run ? h('p', { class: run.pending ? 'warnbox' : 'okbox' }, `${run.pending ? 'Ohne Netz gestempelt, läuft' : 'Läuft'} seit ${run.start} Uhr${run.date !== Z.me.today ? ' (' + Z.dateDE(run.date) + ')' : ''}${run.areaId ? ' · ' + Z.areaName(run.areaId) : ''}`) : null,
       picker,
       run
-        ? h('button', { class: 'btn big stop', onclick: Z.act(async () => { const r = await Z.post(`${base()}/stop`); Z.toast(`Gebucht: ${Z.hm(r.entry.netMin)} h${r.entry.pauseMin ? ', Pause ' + r.entry.pauseMin + ' Min' : ''}`); reload(); }) }, 'Arbeit beenden')
+        ? h('button', { class: 'btn big stop', onclick: Z.act(async () => { const r = await Z.stampNow('stop'); Z.toast(r.offline ? 'Ohne Netz gespeichert – wird nachgereicht.' : 'Ausgestempelt'); reload(); }) }, 'Arbeit beenden')
         : startBtn);
   }
 
@@ -125,7 +184,8 @@
   async function monthInto(body, opts) {
     const other = opts.personId && opts.personId !== Z.me.person.id;
     const person = other ? `&person=${opts.personId}` : '';
-    const st = await Z.get(`${base()}/state?month=${Z.month}${person}`);
+    const raw = await loadState(`${base()}/state?month=${Z.month}${person}`, !other);
+    const st = other ? raw : withQueue(raw);
     const reload = () => monthInto(body, opts);
     const locked = !!st.sentAt && Z.org().role !== 'admin';
     const kimai = st.entries.some((e) => e.locked);

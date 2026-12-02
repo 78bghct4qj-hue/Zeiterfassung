@@ -177,6 +177,7 @@
             Z.chk(a.leadRequired, 'In jeder Schicht mindestens eine Person mit Leitungs-Merkmal (z. B. Hänger-Fahrer) einteilen', (ev) => { v.leadRequired = ev.target.checked; }),
             h('label', { class: 'field' }, 'Wer am Betrieb startet, beginnt so viele Minuten früher', h('input', { type: 'number', min: 0, max: 240, step: 5, class: 'narrow', value: a.earlyMin, oninput: (ev) => { v.earlyMin = Number(ev.target.value); } })))),
       ] : h('p', { class: 'field-note' }, 'Wiederkehrende Schichten gibt es, sobald unter „Dienstplan“ der Plan eingeschaltet ist.'),
+      nfcBox(a),
       h('div', { class: 'row spread' },
         h('button', { class: 'btn link danger-text', type: 'button', onclick: Z.act(async () => {
           if (!Z.confirm(`Bereich „${a.name}“ löschen? Seine Schichten und Zusagen entfallen.`)) return;
@@ -187,6 +188,25 @@
           if (planner) body.templates = rows;
           draw(await Z.patch(`${o()}/admin/areas/${a.id}`, body)); Z.toast('Gespeichert');
         }) }, 'Speichern')));
+  }
+
+  /** NFC-Tag: enthält nur einen Link auf die App mit dem Bereich. Antippen = ein- bzw. ausstempeln. */
+  function nfcBox(a) {
+    const url = `${location.origin}/?stempel=${a.id}`;
+    const canWrite = 'NDEFReader' in window;
+    return h('details', {}, h('summary', { class: 'small' }, 'NFC-Tag zum Stempeln'),
+      h('div', { class: 'sect tight' },
+        h('p', { class: 'field-note' }, `Klebe einen NFC-Tag an den Eingang von „${a.name}“. Wer ihn mit dem Handy antippt, wird hier ein- oder ausgestempelt – oder wechselt aus einem anderen Bereich hierher. Angemeldet sein muss man trotzdem; ohne Netz wird der Stempel gespeichert und nachgereicht.`),
+        h('code', { class: 'small mono wrap' }, url),
+        h('div', { class: 'row' },
+          h('button', { class: 'btn ghost small', type: 'button', onclick: Z.act(async () => { try { await navigator.clipboard.writeText(url); Z.toast('Link kopiert'); } catch (e) { window.prompt('Link:', url); } }) }, 'Link kopieren'),
+          canWrite ? h('button', { class: 'btn ghost small', type: 'button', onclick: Z.act(async () => {
+            Z.toast('Jetzt den leeren NFC-Tag an die Rückseite des Handys halten …');
+            await new window.NDEFReader().write({ records: [{ recordType: 'url', data: url }] });
+            Z.toast('NFC-Tag beschrieben');
+          }) }, 'Auf NFC-Tag schreiben') : null),
+        h('p', { class: 'field-note' }, canWrite ? 'Beschreiben geht direkt hier (Chrome auf Android). Leere Tags vom Typ NTAG213/215 reichen.'
+          : 'Zum Beschreiben z. B. die kostenlose App „NFC Tools“ nutzen: Datensatz „URL“ mit diesem Link. Leere Tags vom Typ NTAG213/215 reichen. iPhones lesen solche Tags ohne Zusatz-App.')));
   }
 
   /* ---------- Dienstplan ---------- */
@@ -209,7 +229,7 @@
   ]) });
 
   /* ---------- Protokoll ---------- */
-  const ACTION = { area: 'Bereich geändert', area_remove: 'Bereich gelöscht', wage: 'Stundenlohn', mindestlohn: 'Mindestlohn', edit: 'Buchung geändert', delete: 'Buchung gelöscht', add: 'Buchung angelegt', edit_after_send: 'Nach Versand geändert', delete_after_send: 'Nach Versand gelöscht', send: 'Versand', settings: 'Einstellungen', breakrules: 'Pausenregeln', link_issue: 'Link erstellt (alt)', link_revoke: 'Link gesperrt (alt)', members_add: 'Mitarbeiter hinzugefügt', member_remove: 'Mitarbeiter entfernt', member_role: 'Rolle geändert', oidc_link: 'Pocket ID verknüpft', oidc_unlink: 'Pocket ID gelöst' };
+  const ACTION = { start_offline: 'Offline eingestempelt', stop_offline: 'Offline ausgestempelt', area: 'Bereich geändert', area_remove: 'Bereich gelöscht', wage: 'Stundenlohn', mindestlohn: 'Mindestlohn', edit: 'Buchung geändert', delete: 'Buchung gelöscht', add: 'Buchung angelegt', edit_after_send: 'Nach Versand geändert', delete_after_send: 'Nach Versand gelöscht', send: 'Versand', settings: 'Einstellungen', breakrules: 'Pausenregeln', link_issue: 'Link erstellt (alt)', link_revoke: 'Link gesperrt (alt)', members_add: 'Mitarbeiter hinzugefügt', member_remove: 'Mitarbeiter entfernt', member_role: 'Rolle geändert', oidc_link: 'Pocket ID verknüpft', oidc_unlink: 'Pocket ID gelöst' };
   const fmt = (x) => (x ? (x.date ? `${x.date} ${x.start}–${x.end || ''} P${x.pauseMin}${x.areaId ? ' ' + (Z.areaName(x.areaId) || 'B' + x.areaId) : ''}` : x.wages ? x.wages.map((w) => `${Z.euro(w.cents)} ab ${w.fromMonth}`).join(', ') || 'kein Lohn' : JSON.stringify(x)) : '');
   Z.section({ key: 'protokoll', group: 'org', label: 'Änderungsprotokoll', hint: 'wer hat wann was geändert', show: isAdmin, async render(inner) {
     const rows = await Z.get(`${o()}/admin/audit?limit=200`);
