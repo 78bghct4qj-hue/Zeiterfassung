@@ -4,7 +4,7 @@ Selbst gehostete Zeiterfassung für kleine Betriebe ohne externe Abhängigkeiten
 Entstanden auf einem Bio-Bauernhof als Ersatz für Kimai/timeCard, gebaut für Minijobber und kleine Teams in Deutschland.
 
 **Funktionen:** Stempeln live und Nachtragen · automatische und individuelle Pausen · mehrere Firmen mit Umschalter ·
-privater Bereich (nur der Inhaber) · ein PDF pro Mitarbeiter und Monat, per Mail an die Lohnbuchhaltung (auf Wunsch automatisch) ·
+privater Bereich (nur der Inhaber) · ein PDF pro Mitarbeiter und Monat, per Mail an die Lohnbuchhaltung (auf Wunsch automatisch) · CSV-Export und DATEV-LODAS-Import ·
 Bereiche (z. B. Hofladen, Markt) · Dienstplan mit wiederkehrenden Schichten, Zusagen und fairer Einteilung (Plan → Arbeitszeit) ·
 Stundenlohn und Warnung vor der Minijob-Verdienstgrenze (auch schon beim Einteilen) · nur lesende Kimai-Anbindung · SMTP-Anmeldung in der App ·
 Anmeldung über Pocket ID (OIDC) oder Passwort · installierbar als App (PWA) · stempeln ohne Netz (wird nachgereicht) ·
@@ -80,7 +80,10 @@ alte Links führen zur Anmeldeseite.
 9. **Benachrichtigungen:** jeder schaltet sie unter Einstellungen → Anmeldung, Benachrichtigungen auf seinem Gerät ein
    (iPhone: nur in der installierten App, ab iOS 16.4). Der Server braucht dafür ausgehend HTTPS zu den Push-Diensten
    von Google, Apple und Mozilla; die Nachrichten sind Ende-zu-Ende verschlüsselt.
-10. **Privat:** Einstellungen → Private Zeiterfassung. Nur für den Inhaber sichtbar.
+10. **Export:** unter Einstellungen → Export für die Lohnbuchhaltung Berater-, Mandantennummer und Lohnart eintragen,
+    im Team die Personalnummern. Unter „Monat“ gibt es dann Summen und Buchungen als CSV sowie die DATEV-LODAS-Datei
+    (Stunden je Person und Kostenstelle). Die erste Datei bitte von der Lohnbuchhaltung testweise einlesen lassen.
+11. **Privat:** Einstellungen → Private Zeiterfassung. Nur für den Inhaber sichtbar.
 
 ## Anmeldung über Pocket ID
 

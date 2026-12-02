@@ -152,7 +152,7 @@
 
   function areaCard(a, tpls, planner, draw) {
     const rows = tpls.map((t) => ({ ...t }));
-    const v = { name: a.name, need: a.need, earlyMin: a.earlyMin, leadRequired: a.leadRequired, active: a.active };
+    const v = { name: a.name, need: a.need, earlyMin: a.earlyMin, leadRequired: a.leadRequired, active: a.active, costCenter: a.costCenter };
     const list = h('div', { class: 'tpl-list' });
     const drawRows = () => Z.mount(list, rows.map((r, i) => h('div', { class: 'tpl' },
       h('select', { 'aria-label': 'Wochentag', onchange: (ev) => { r.weekday = Number(ev.target.value); } }, WDS.map((d) => h('option', { value: d, selected: r.weekday === d }, Z.WD[d]))),
@@ -167,6 +167,7 @@
         h('label', { class: 'field' }, 'Name', h('input', { type: 'text', value: a.name, maxlength: 80, oninput: (ev) => { v.name = ev.target.value; } })),
         h('label', { class: 'field' }, 'Personen pro Schicht', h('input', { type: 'number', min: 1, max: 50, value: a.need, oninput: (ev) => { v.need = Number(ev.target.value); } }))),
       Z.chk(a.active, 'Aktiv (beim Stempeln und im Plan wählbar)', (ev) => { v.active = ev.target.checked; }),
+      h('label', { class: 'field' }, 'Kostenstelle für DATEV (optional)', h('input', { type: 'text', maxlength: 20, class: 'narrow', value: a.costCenter || '', oninput: (ev) => { v.costCenter = ev.target.value; } })),
       planner ? [
         h('h4', {}, 'Wiederkehrende Schichten'),
         h('p', { class: 'field-note' }, 'Daraus entstehen die Schichten im Dienstplan, so viele Wochen im Voraus wie unter „Dienstplan“ eingestellt. Wochentag, Beginn, Ende, Personen.'),
@@ -218,6 +219,16 @@
       h('div', { class: 'grid2' }, f.num('weeks_ahead', 'Wochen im Voraus planen', 1, 12), f.num('retentionDays', 'Planungsdaten behalten (Tage)', 14, 730)),
       f.txt('lead_label', 'Name des Leitungs-Merkmals', { maxlength: 40, placeholder: 'z. B. Hänger-Fahrer, Schichtleitung' }),
       f.flag('fromHof', 'Leitung bevorzugt aus denen, die am Betrieb starten')),
+  ]) });
+
+  /* ---------- Export ---------- */
+  Z.section({ key: 'export', group: 'org', label: 'Export für die Lohnbuchhaltung', hint: 'CSV und DATEV LODAS', show: isFirm, render: (inner) => form(inner, (f) => [
+    h('section', { class: 'card sect' },
+      h('p', { class: 'sub small' }, 'Unter „Monat“ gibt es neben den PDFs zwei CSV-Dateien (Buchungen und Summen je Person, für Excel) und – wenn hier eingerichtet – eine Importdatei für DATEV LODAS mit den Stunden je Person.'),
+      h('h4', {}, 'DATEV LODAS'),
+      h('div', { class: 'grid2' }, f.txt('datev_berater', 'Beraternummer', { inputmode: 'numeric', maxlength: 7 }), f.txt('datev_mandant', 'Mandantennummer', { inputmode: 'numeric', maxlength: 5 })),
+      f.txt('datev_lohnart', 'Lohnart für Arbeitsstunden', { inputmode: 'numeric', maxlength: 4, placeholder: 'z. B. 100' }),
+      h('p', { class: 'field-note' }, 'Die Nummern und die Lohnart bekommst du von deiner Lohnbuchhaltung. Die Personalnummern trägst du im Team bei jeder Person ein, Kostenstellen optional je Bereich. Bitte die erste Datei von der Lohnbuchhaltung testweise einlesen lassen.')),
   ]) });
 
   /* ---------- Lohn ---------- */

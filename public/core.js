@@ -63,7 +63,7 @@
   Z.euro0 = (c) => (c == null ? '–' : Math.round(c / 100).toLocaleString('de-DE') + ' €');
   Z.euro = (c) => (c == null ? '–' : (c / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €');
   /** Ampel zur Minijob-Grenze als kleines Etikett. */
-  Z.earnPill = (e) => (e && e.level !== 'none' && e.level !== 'ok' ? h('span', { class: 'pill inline ' + (e.level === 'over' ? 'bad' : 'warn'), title: e.text }, e.level === 'over' ? 'über Grenze' : 'knapp') : null);
+  Z.earnPill = (e) => (e && e.level !== 'none' && e.level !== 'ok' ? h('span', { class: 'pill inline ' + (e.level === 'over' ? 'bad' : 'warn'), title: e.text }, e.level === 'over' ? 'über Grenze' : 'prüfen') : null);
   Z.areaName = (id) => { const a = (Z.org() && Z.org().areas || []).find((x) => x.id === id); return a ? a.name : ''; };
   Z.stamp = (iso) => { if (!iso) return ''; const d = new Date(iso); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
   Z.nowHM = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };

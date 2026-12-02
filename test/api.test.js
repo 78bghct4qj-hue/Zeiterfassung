@@ -305,6 +305,32 @@ test('Push: Abo, verschlüsselte Nachricht, Hinweis bei neuer Einteilung', async
   assert.equal((await S.call('GET', '/api/me/push', undefined, st.benTok)).data.devices, 0);
 });
 
+test('Export: CSV und DATEV LODAS', async () => {
+  const o = `/api/o/${st.org}`; const ym = day(-5).slice(0, 7);
+  const csv = await S.call('GET', `${o}/admin/export/csv?month=${ym}`, undefined, admin);
+  assert.equal(csv.status, 200); const t = csv.data.toString('utf8');
+  assert.ok(t.startsWith('﻿Personalnummer;Name;Datum')); assert.match(t, /Ben Muster;.*;06:30;14:00;30;7:00;7,00;Markt;aus Dienstplan/);
+  const sum = (await S.call('GET', `${o}/admin/export/summen?month=${ym}`, undefined, admin)).data.toString('utf8');
+  assert.match(sum, /Ben Muster;/);
+  assert.equal((await S.call('GET', `${o}/admin/export/csv?month=${ym}`, undefined, st.benTok)).status, 403);
+  // DATEV erst nach Einrichtung
+  const d0 = await S.call('GET', `${o}/admin/export/datev?month=${ym}`, undefined, admin);
+  assert.equal(d0.status, 400); assert.match(d0.data.error, /Beraternummer/);
+  assert.equal((await S.call('PUT', `${o}/admin/settings`, { settings: { datev_berater: '12a' } }, admin)).status, 400);
+  await S.call('PUT', `${o}/admin/settings`, { settings: { datev_berater: '12345', datev_mandant: '678', datev_lohnart: '100' } }, admin);
+  assert.match((await S.call('GET', `${o}/admin/export/datev?month=${ym}`, undefined, admin)).data.error, /Personalnummer/);
+  const people = (await S.call('GET', `${o}/admin/members`, undefined, admin)).data.people;
+  let n = 1000;
+  for (const p of people) assert.equal((await S.call('PATCH', `${o}/admin/members/${p.id}`, { pnr: String(++n) }, admin)).status, 200);
+  assert.equal((await S.call('PATCH', `${o}/admin/members/${st.ben}`, { pnr: 'x1' }, admin)).status, 400);
+  await S.call('PATCH', `${o}/admin/areas/${st.markt}`, { costCenter: '20' }, admin);
+  const d = await S.call('GET', `${o}/admin/export/datev?month=${ym}`, undefined, admin);
+  assert.equal(d.status, 200, String(d.data.error)); const txt = d.data.toString('latin1');
+  assert.match(txt, /^\[Allgemein\]\r\nZiel=LODAS\r\n/); assert.match(txt, /BeraterNr=12345/); assert.match(txt, /u_lod_bwd_buchung_standard/);
+  const pnrBen = people.find((p) => p.id === st.ben) ? 1000 + people.findIndex((p) => p.id === st.ben) + 1 : 0;
+  assert.match(txt, new RegExp(`\\r\\n10;${pnrBen};01\\.${ym.slice(5, 7)}\\.${ym.slice(0, 4)};7,00;1;100;"20";"Zeiterfassung";`));
+});
+
 test('Stundenlohn und Minijob-Grenze', async () => {
   const o = `/api/o/${st.org}`;
   assert.equal((await S.call('PATCH', `${o}/admin/members/${st.ben}`, { wage: 'abc' }, admin)).status, 400);

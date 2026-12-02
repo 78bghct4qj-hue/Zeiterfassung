@@ -36,6 +36,9 @@
         h('div', { class: 'row' },
           h('button', { class: 'btn', disabled: !!ov.problems.length, onclick: sendNow }, 'An Lohnbuchhaltung senden'),
           h('button', { class: 'btn ghost', onclick: Z.act(() => Z.download(`${o()}/admin/export/zip?month=${ov.month}`)) }, 'Alle PDFs (ZIP)'),
+          h('button', { class: 'btn ghost', onclick: Z.act(() => Z.download(`${o()}/admin/export/summen?month=${ov.month}`)) }, 'Summen (CSV)'),
+          h('button', { class: 'btn ghost', onclick: Z.act(() => Z.download(`${o()}/admin/export/csv?month=${ov.month}`)) }, 'Buchungen (CSV)'),
+          ov.datev ? h('button', { class: 'btn ghost', onclick: Z.act(() => Z.download(`${o()}/admin/export/datev?month=${ov.month}`)) }, 'DATEV') : null,
           h('button', { class: 'btn link', onclick: Z.act(async () => { const r = await Z.post(`${o()}/admin/recompute-breaks`, { month: ov.month }); Z.toast(`${r.changed} automatische Pausen neu berechnet`); redraw(); }) }, 'Pausen neu berechnen'))),
       ov.sends.length ? h('details', { class: 'card' }, h('summary', {}, `Versandprotokoll (${ov.sends.length})`),
         h('div', { class: 'scroll' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, ['Zeit', 'Monat', 'Art', 'Person', 'Status', 'Hinweis'].map((x) => h('th', {}, x)))),
@@ -61,9 +64,11 @@
       const cur = p.wages.find((w) => w.fromMonth <= Z.me.today.slice(0, 7)) || p.wages[p.wages.length - 1];
       const wageIn = h('input', { type: 'text', inputmode: 'decimal', class: 'narrow', value: cur ? (cur.cents / 100).toFixed(2).replace('.', ',') : '', placeholder: 'z. B. 15,00' });
       const fromIn = h('input', { type: 'month', value: Z.me.today.slice(0, 7) });
+      const pnrIn = h('input', { type: 'text', inputmode: 'numeric', maxlength: 5, class: 'narrow', value: p.pnr || '', placeholder: 'z. B. 1001' });
       const wageCard = h('div', { class: 'sect tight' },
         h('h4', {}, 'Lohn'),
         h('div', { class: 'grid2' }, h('label', { class: 'field' }, 'Stundenlohn (€)', wageIn), h('label', { class: 'field' }, 'gilt ab', fromIn)),
+        h('label', { class: 'field' }, 'Personalnummer (für DATEV, optional)', pnrIn),
         Z.chk(p.minijob, `Minijob – Verdienstgrenze überwachen (${Z.euro(meta.limit).replace(',00', '')} im Monat)`, Z.act(async (ev) => { await patch({ minijob: ev.target.checked }); })),
         p.earn ? h('div', { class: p.earn.level === 'over' || p.earn.belowMin ? 'badbox small' : p.earn.level === 'warn' ? 'warnbox small' : 'note small' }, p.earn.text) : null,
         p.wages.length > 1 ? h('p', { class: 'field-note' }, 'Bisher: ', p.wages.map((w) => `${Z.euro(w.cents)} ab ${Z.monthName(w.fromMonth)}`).join(' · ')) : null,
@@ -83,6 +88,7 @@
             h('button', { class: 'btn', type: 'button', onclick: Z.act(async () => {
               const b = {};
               if (nameIn.value.trim() !== p.name) b.name = nameIn.value;
+              if (pnrIn.value.trim() !== (p.pnr || '')) b.pnr = pnrIn.value.trim();
               const w = wageIn.value.trim(); const old = cur ? (cur.cents / 100).toFixed(2).replace('.', ',') : '';
               if (w !== old || (w && fromIn.value !== Z.me.today.slice(0, 7))) { b.wage = w || null; b.wageFrom = fromIn.value; }
               if (Object.keys(b).length) await patch(b);
