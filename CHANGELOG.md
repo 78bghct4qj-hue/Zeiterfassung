@@ -2,6 +2,17 @@
 
 Alle wichtigen Änderungen an der Zeiterfassung. Versionen folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [Unveröffentlicht]
+
+### Neu
+- **Fehlende Personen aus Kimai anlegen:** Einstellungen → Kimai → „Kimai-Benutzer laden“ legt Personen, die in Kimai
+  Zeiten haben und hier fehlen, auf Knopfdruck an und ordnet sie zu.
+
+### Behoben
+- **Zeiten neuer Personen fehlten ohne Hinweis:** Ein Namensvorschlag sah in der Kimai-Zuordnung wie bereits gespeichert aus.
+  Jetzt ist nur die gespeicherte Zuordnung ausgewählt. Der Betreiber sieht in „Monat“, wessen Kimai-Zeiten fehlen, und
+  nach dem Zuordnen wird bei aktiver Anbindung sofort abgeglichen.
+
 ## [1.2.1] – 2026-12-02
 
 ### Behoben

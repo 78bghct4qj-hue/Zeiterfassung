@@ -164,7 +164,8 @@ Im Nachweis stehen sie als „offline gest.“, im Protokoll als „Offline eing
 
 **Einstellungen → Kimai:** Adresse (intern erreichbar, z. B. `http://<IP>:<Port>`), API-Token eines Kimai-Administrators,
 Zielfirma, „importieren ab“ → Verbindung testen → Kimai-Benutzer den Personen zuordnen → „Jetzt abgleichen“.
-Danach läuft der Abgleich automatisch. Importierte Buchungen sind schreibgeschützt, solange die Verbindung aktiv ist.
+Ohne Zuordnung werden keine Zeiten übernommen; „Monat“ weist den Betreiber darauf hin. Wer hier noch fehlt, lässt sich mit
+„Fehlende Personen aus Kimai anlegen“ übernehmen. Danach läuft der Abgleich automatisch. Importierte Buchungen sind schreibgeschützt, solange die Verbindung aktiv ist.
 Zum Umstieg die Verbindung abschalten; die Buchungen bleiben als normale Daten erhalten.
 
 „Kimai-Zeiten als Ortszeit lesen“ (Standard: an): Manche Kimai-Installationen liefern jede Zeit mit `+0000`, obwohl die
