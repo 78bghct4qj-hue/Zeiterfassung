@@ -155,19 +155,44 @@
           h('button', { class: 'btn ghost', onclick: Z.act(async () => { const r = await Z.post('/api/super/kimai/test'); Z.toast(`Verbindung erfolgreich (Benutzer ${r.user}${r.version ? ', Kimai ' + r.version : ''})`); }) }, 'Verbindung testen'),
           h('button', { class: 'btn ghost', onclick: Z.act(async () => { const r = await Z.post('/api/super/kimai/sync'); Z.toast(r.message || `Abgleich fertig: ${r.added} neu, ${r.updated} geändert, ${r.removed} entfernt`); redraw(); }) }, 'Jetzt abgleichen'))),
       h('div', { class: 'card sect' }, h('h3', {}, 'Zuordnung der Kimai-Benutzer'),
-        h('p', { class: 'sub' }, 'Ordne jeden Kimai-Benutzer einer Person hier zu. Namensgleiche Personen werden vorgeschlagen.'),
+        h('p', { class: 'sub' }, 'Ordne jeden Kimai-Benutzer einer Person hier zu. Namensgleiche Personen werden vorgeschlagen. Ohne Zuordnung werden die Zeiten nicht übernommen.'),
         h('button', { class: 'btn ghost', onclick: Z.act(async () => { await loadUsers(usersBox); }) }, 'Kimai-Benutzer laden'), usersBox));
   });
 
   async function loadUsers(box) {
-    const { users, persons } = await Z.get('/api/super/kimai/users');
-    Z.mount(box, users.map((u) => {
-      const sel = h('select', {}, h('option', { value: '' }, '– nicht zuordnen –'),
-        persons.map((p) => h('option', { value: p.id, selected: (u.personId || u.suggestedPersonId) === p.id }, p.name)));
-      sel.addEventListener('change', Z.act(async () => { await Z.put('/api/super/kimai/mapping', { kimaiUserId: u.id, personId: sel.value ? Number(sel.value) : null }); Z.toast('Zuordnung gespeichert'); }));
-      return h('div', { class: 'row' }, h('div', {}, h('b', {}, u.alias || u.username), h('span', { class: 'sub small' }, ` ${u.username}${u.enabled ? '' : ' · deaktiviert'}${u.personId ? '' : u.suggestedPersonId ? ' · Vorschlag, noch nicht gespeichert' : ''}`)), sel,
-        !u.personId && u.suggestedPersonId ? h('button', { class: 'btn small', onclick: Z.act(async () => { await Z.put('/api/super/kimai/mapping', { kimaiUserId: u.id, personId: u.suggestedPersonId }); Z.toast('Zuordnung gespeichert'); await loadUsers(box); }) }, 'Vorschlag übernehmen') : null);
-    }));
+    const [{ users, persons }, { config: c }] = await Promise.all([Z.get('/api/super/kimai/users'), Z.get('/api/super/kimai')]);
+    // Nach einer Zuordnung gleich abgleichen, damit die Zeiten sofort da sind – aber nur bei aktiver Anbindung:
+    // nach dem Umstieg würde ein Abgleich hier bearbeitete Buchungen überschreiben.
+    const done = async (text) => {
+      try {
+        if (c.enabled) { const r = await Z.post('/api/super/kimai/sync'); Z.toast(`${text}. ${r.message}`); } else Z.toast(`${text}. Zeiten kommen mit „Jetzt abgleichen“.`);
+      } catch (e) { Z.toast(`${text}, aber der Abgleich ist fehlgeschlagen: ${e.message}`, true); }
+      await loadUsers(box);
+    };
+    const map = async (u, personId) => { await Z.put('/api/super/kimai/mapping', { kimaiUserId: u.id, personId }); await done('Zuordnung gespeichert'); };
+    const create = async (list) => {
+      const r = await Z.post('/api/super/kimai/persons', { kimaiUserIds: list.map((u) => u.id) });
+      if (!r.created.length) { Z.toast(`Nicht angelegt, Name ist schon vorhanden: ${r.skipped.join(', ')}. Bitte oben zuordnen.`, true); return; }
+      await done(`Angelegt: ${r.created.join(', ')}${r.skipped.length ? ` (schon vorhanden: ${r.skipped.join(', ')})` : ''}`);
+    };
+    const missing = users.filter((u) => !u.personId && !u.suggestedPersonId && u.hasUnmappedTimes);
+    Z.mount(box,
+      missing.length ? h('div', { class: 'warnbox small' }, `Mit Zeiten in Kimai, aber hier nicht vorhanden: ${missing.map((u) => u.alias || u.username).join(', ')}. `,
+        h('button', { class: 'btn small', onclick: Z.act(async () => {
+          if (!Z.confirm(`Diese Personen neu anlegen und zuordnen?\n\n${missing.map((u) => u.alias || u.username).join('\n')}`)) return;
+          await create(missing);
+        }) }, 'Fehlende Personen aus Kimai anlegen')) : null,
+      users.map((u) => {
+        // Nur die gespeicherte Zuordnung vorauswählen. Ein Vorschlag steht auf dem Knopf, sonst sieht er schon erledigt aus.
+        const sel = h('select', {}, h('option', { value: '' }, '– nicht zugeordnet –'),
+          persons.map((p) => h('option', { value: p.id, selected: u.personId === p.id }, p.name)));
+        sel.addEventListener('change', Z.act(async () => { await map(u, sel.value ? Number(sel.value) : null); }));
+        const guess = !u.personId && persons.find((p) => p.id === u.suggestedPersonId);
+        return h('div', { class: 'row' }, h('div', {}, h('b', {}, u.alias || u.username),
+          h('span', { class: 'sub small' }, ` ${u.username}${u.enabled ? '' : ' · deaktiviert'}`),
+          u.hasUnmappedTimes ? h('span', { class: 'pill warn inline' }, 'Zeiten fehlen') : null), sel,
+        guess ? h('button', { class: 'btn small', onclick: Z.act(async () => { await map(u, guess.id); }) }, `Mit „${guess.name}“ verknüpfen`) : null);
+      }));
   }
 
   /* ---------- Benachrichtigungen ---------- */

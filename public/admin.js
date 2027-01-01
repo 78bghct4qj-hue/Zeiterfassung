@@ -25,6 +25,7 @@
       h('section', { class: 'card sect' },
         h('div', { class: 'row spread' }, h('h2', {}, 'Monatsübersicht'), Z.monthNav(redraw)),
         ov.problems.length ? h('div', { class: 'warnbox' }, ov.problems.map((p) => h('div', {}, p))) : h('div', { class: 'okbox small' }, `Bereit zum Versand an ${ov.recipients.join(', ')}.`),
+        ov.kimaiMissing.length ? h('div', { class: 'warnbox small' }, h('b', {}, 'In Kimai gibt es Zeiten, die hier fehlen: '), ov.kimaiMissing.join(', '), '. Zuordnen unter Einstellungen → Kimai → „Kimai-Benutzer laden“.') : null,
         ov.open.length ? h('div', { class: 'badbox small' }, 'Noch nicht beendet: ', ov.open.map((e) => `${e.name} (${Z.dayShort(e.date)} ab ${e.start})`).join(', ')) : null,
         h('div', { class: 'scroll' }, h('table', { class: 't' },
           h('thead', {}, h('tr', {}, ['Person', 'Std:Min', 'Dezimal', 'Tage', ''].map((x, i) => h('th', { class: i ? 'r' : '' }, x)))),

@@ -429,6 +429,13 @@ test('Kimai: Verbindung, Zuordnung, Abgleich, Schreibschutz, Löschabgleich', as
   assert.equal(t.status, 200); assert.equal(t.data.version, '2.99.0');
   const users = await S.call('GET', '/api/super/kimai/users', undefined, admin);
   assert.equal(users.data.users.find((u) => u.id === 11).suggestedPersonId, st.anna); // Namensvorschlag
+  // Ohne Zuordnung: Zeiten fehlen, der Betreiber wird im betroffenen Monat darauf hingewiesen
+  const missing = async (m, tok) => (await S.call('GET', `/api/o/${st.org}/admin/overview?month=${m}`, undefined, tok || admin)).data.kimaiMissing;
+  await S.call('PUT', '/api/super/kimai', { enabled: true }, admin);
+  const s0 = await S.call('POST', '/api/super/kimai/sync', {}, admin);
+  assert.equal(s0.data.added, 0); assert.match(s0.data.message, /Anna Beispiel, Fremd Person/);
+  assert.deepEqual(await missing(ym), ['Anna Beispiel', 'Fremd Person']);
+  assert.deepEqual(await missing(t0.slice(0, 7)), []);
   await S.call('PUT', '/api/super/kimai/mapping', { kimaiUserId: 11, personId: st.anna }, admin);
   const sync = await S.call('POST', '/api/super/kimai/sync', {}, admin);
   assert.equal(sync.status, 200, JSON.stringify(sync.data));
@@ -438,6 +445,9 @@ test('Kimai: Verbindung, Zuordnung, Abgleich, Schreibschutz, Löschabgleich', as
   assert.equal(k.length, 2);
   const long = k.find((e) => e.kimaiId === 501);
   assert.equal(long.start, '08:00'); assert.equal(long.end, '16:00'); assert.equal(long.pauseMin, 30); assert.equal(long.pauseAuto, true);
+  assert.deepEqual(await missing(ym), ['Fremd Person']);
+  await S.call('PUT', '/api/super/kimai', { enabled: false }, admin);
+  assert.deepEqual(await missing(ym), []); // nach dem Umstieg kein Hinweis mehr
   // Kimai meldet Ortszeit mit +0000: Uhrzeit bleibt, wie sie in Kimai steht
   state.timesheets[0].begin = `${ym}-02T08:00:00+0000`; state.timesheets[0].end = `${ym}-02T16:00:00+0000`;
   assert.equal((await S.call('POST', '/api/super/kimai/sync', {}, admin)).status, 200);
@@ -456,6 +466,20 @@ test('Kimai: Verbindung, Zuordnung, Abgleich, Schreibschutz, Löschabgleich', as
   await S.call('PUT', '/api/super/kimai', { enabled: false }, admin);
   assert.equal((await S.call('PATCH', `/api/o/${st.org}/time/entries/${long.id}`, { end: '14:00' }, admin)).status, 200);
   assert.ok(!JSON.stringify((await S.call('GET', '/api/super/kimai', undefined, admin)).data).includes('testtoken'));
+});
+
+test('Kimai: fehlende Personen anlegen', async () => {
+  const t0 = U().today(); const ym = new Date(Date.UTC(+t0.slice(0, 4), +t0.slice(5, 7) - 2, 1)).toISOString().slice(0, 7);
+  const create = (ids, tok) => S.call('POST', '/api/super/kimai/persons', { kimaiUserIds: ids }, tok);
+  assert.equal((await create([12], st.annaTok)).status, 403);
+  assert.equal((await create([], admin)).status, 400);
+  const r = await create([11, 12], admin);
+  assert.deepEqual(r.data, { created: ['Fremd Person'], skipped: ['Anna Beispiel'] });
+  assert.deepEqual((await create([12], admin)).data, { created: [], skipped: ['Fremd Person'] }); // keine Doppelten
+  // Zeiten aus dem Vormonat kommen mit, obwohl die Person erst jetzt angelegt wurde
+  await S.call('POST', '/api/super/kimai/sync', {}, admin);
+  const ov = (await S.call('GET', `/api/o/${st.org}/admin/overview?month=${ym}`, undefined, admin)).data;
+  assert.equal(ov.people.find((p) => p.name === 'Fremd Person').totals.netMin, 120);
 });
 
 test('Betreiber: Benutzername und Passwort für Personen', async () => {
